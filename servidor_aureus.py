@@ -1,0 +1,171 @@
+import json
+import os
+import sys
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+
+PASTA_SITE = Path(__file__).resolve().parent
+PORTA_PADRAO = 4173
+
+
+class ServidorAureus(BaseHTTPRequestHandler):
+    def do_GET(self):
+        caminho = self.path.split('?', 1)[0]
+        if caminho == '/' or caminho == '':
+            caminho = '/index.html'
+
+        arquivo = (PASTA_SITE / caminho.lstrip('/')).resolve()
+        if PASTA_SITE not in arquivo.parents and arquivo != PASTA_SITE:
+            self.enviar_erro_json(403, 'Acesso não permitido')
+            return
+
+        if not arquivo.is_file():
+            self.enviar_erro_json(404, 'Arquivo não encontrado')
+            return
+
+        tipos = {
+            '.html': 'text/html; charset=utf-8',
+            '.webmanifest': 'application/manifest+json; charset=utf-8',
+            '.css': 'text/css; charset=utf-8',
+            '.js': 'application/javascript; charset=utf-8',
+            '.png': 'image/png',
+            '.jpg': 'image/jpeg',
+            '.jpeg': 'image/jpeg',
+            '.webp': 'image/webp',
+        }
+        tipo = tipos.get(arquivo.suffix.lower(), 'application/octet-stream')
+        dados = arquivo.read_bytes()
+        self.send_response(200)
+        self.send_header('Content-Type', tipo)
+        self.send_header('Content-Length', str(len(dados)))
+        self.send_header('Cache-Control', 'no-store')
+        self.end_headers()
+        self.wfile.write(dados)
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        origem_permitida = os.getenv('AUREUS_ORIGEM_PERMITIDA', '*')
+        self.send_header('Access-Control-Allow-Origin', origem_permitida)
+        self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+        self.send_header('Access-Control-Allow-Headers', 'Content-Type')
+        self.send_header('Content-Length', '0')
+        self.end_headers()
+
+    def do_POST(self):
+        if self.path != '/api/assistente':
+            self.enviar_erro_json(404, 'Endpoint não encontrado')
+            return
+
+        chave = os.getenv('GEMINI_API_KEY', '').strip()
+        if not chave:
+            self.enviar_erro_json(503, 'GEMINI_API_KEY não configurada no servidor.')
+            return
+
+        try:
+            tamanho = int(self.headers.get('Content-Length', '0'))
+            if tamanho <= 0 or tamanho > 100000:
+                self.enviar_erro_json(413, 'Pergunta ou contexto muito grande.')
+                return
+
+            corpo = json.loads(self.rfile.read(tamanho).decode('utf-8'))
+            pergunta = str(corpo.get('pergunta', '')).strip()[:1200]
+            resumo = str(corpo.get('resumo', '')).strip()[:6000]
+            historico = corpo.get('historico', [])
+            if not isinstance(historico, list):
+                historico = []
+
+            if not pergunta:
+                self.enviar_erro_json(400, 'Pergunta vazia.')
+                return
+
+            mensagens = []
+            for item in historico[-8:]:
+                if not isinstance(item, str):
+                    continue
+                mensagens.append(item[:500])
+
+            instrucao = (
+                'Você é Aure, assistente conversacional do Aureus, um aplicativo brasileiro de controle financeiro. '
+                'Responda em português do Brasil, de forma clara, direta e acolhedora. '
+                'Priorize apenas os dados financeiros fornecidos abaixo e não invente valores. '
+                'Não ofereça uma recomendação específica de investimento ou produto sem explicar riscos, liquidez e prazo. '
+                'Para assuntos financeiros incertos, use linguagem educativa e sugira apoio profissional.\n\n'
+                f'Dados financeiros reais do usuário:\n{resumo}\n\n'
+                f'Histórico recente: {" | ".join(mensagens)}'
+            )
+
+            modelo = os.getenv('GEMINI_MODEL', 'gemini-2.5-flash').strip()
+            url = f'https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent?key={chave}'
+            payload = {
+                'system_instruction': {
+                    'parts': [{'text': instrucao}]
+                },
+                'contents': [{
+                    'role': 'user',
+                    'parts': [{'text': pergunta}]
+                }],
+                'generationConfig': {
+                    'temperature': 0.6,
+                    'maxOutputTokens': 900
+                }
+            }
+
+            requisicao = Request(
+                url,
+                data=json.dumps(payload).encode('utf-8'),
+                headers={'Content-Type': 'application/json'},
+                method='POST'
+            )
+
+            with urlopen(requisicao, timeout=45) as resposta:
+                resposta_json = json.loads(resposta.read().decode('utf-8'))
+
+            candidatos = resposta_json.get('candidates') or []
+            texto_resposta = ''
+            if candidatos:
+                partes = candidatos[0].get('content', {}).get('parts', [])
+                texto_resposta = ''.join(parte.get('text', '') for parte in partes).strip()
+
+            if not texto_resposta:
+                self.enviar_erro_json(502, 'Gemini não retornou uma resposta válida.')
+                return
+
+            self.enviar_json(200, {'resposta': texto_resposta})
+        except HTTPError as erro:
+            detalhes = erro.read().decode('utf-8', 'replace')[:500]
+            print(f'Erro Gemini HTTP {erro.code}: {detalhes}', file=sys.stderr)
+            self.enviar_erro_json(502, 'Não foi possível consultar o Gemini.')
+        except URLError as erro:
+            print(f'Erro Gemini de rede: {erro}', file=sys.stderr)
+            self.enviar_erro_json(502, 'Falha de conexão ao consultar o Gemini.')
+        except json.JSONDecodeError:
+            self.enviar_erro_json(400, 'Corpo da requisição inválido.')
+        except Exception as erro:
+            print(f'Erro servidor Aureus: {erro}', file=sys.stderr)
+            self.enviar_erro_json(500, 'Erro interno ao gerar resposta.')
+
+    def enviar_json(self, status, dados):
+        corpo = json.dumps(dados, ensure_ascii=False).encode('utf-8')
+        self.send_response(status)
+        self.send_header('Content-Type', 'application/json; charset=utf-8')
+        self.send_header('Content-Length', str(len(corpo)))
+        self.send_header('Cache-Control', 'no-store')
+        origem_permitida = os.getenv('AUREUS_ORIGEM_PERMITIDA', '*')
+        self.send_header('Access-Control-Allow-Origin', origem_permitida)
+        self.end_headers()
+        self.wfile.write(corpo)
+
+    def enviar_erro_json(self, status, mensagem):
+        self.enviar_json(status, {'erro': mensagem})
+
+    def log_message(self, formato, *argumentos):
+        print('%s - %s' % (self.address_string(), formato % argumentos))
+
+
+porta = int(os.getenv('PORTA_AUREUS', os.getenv('PORT', str(PORTA_PADRAO))))
+servidor = ThreadingHTTPServer(('0.0.0.0', porta), ServidorAureus)
+print(f'Aureus disponível em http://127.0.0.1:{porta}', flush=True)
+print('Configure GEMINI_API_KEY antes de iniciar para ativar o Gemini.', flush=True)
+servidor.serve_forever()

@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: aureus-api
+    runtime: python
+    plan: free
+    buildCommand: "pip install --upgrade pip"
+    startCommand: "python servidor_aureus.py"
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: AUREUS_ORIGEM_PERMITIDA
+        sync: false

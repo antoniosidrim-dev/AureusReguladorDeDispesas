@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#12372a">
+  <meta name="aureus-api-url" content="">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Aureus">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/aureus.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/aureus.svg">
+  <title>Aureus | Meu Regulador de Despesas</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="Style.css">
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.4/jspdf.plugin.autotable.min.js"></script>
+</head>
+<body>
+  <section id="tela-apresentacao" class="tela-apresentacao ativa">
+    <div class="decoracao-aureus decoracao-esquerda"></div>
+    <div class="decoracao-aureus decoracao-direita"></div>
+    <div class="conteudo-apresentacao">
+      <div class="marca-aureus"><span class="simbolo-aureus">A</span><span>Aureus</span></div>
+      <p class="rotulo-apresentacao">MEU REGULADOR DE DESPESAS</p>
+      <h1>Controle seu dinheiro.<br><span>Construa equilíbrio.</span></h1>
+      <p class="texto-apresentacao">Tenha o controle do seu dinheiro. Organize suas despesas, acompanhe seus resultados e construa uma vida financeira mais equilibrada.</p>
+      <button class="botao-principal botao-comecar" id="botao-comecar">Começar agora <i data-lucide="arrow-right"></i></button>
+      <p class="nota-apresentacao"><i data-lucide="shield-check"></i> Seus dados permanecem neste dispositivo</p>
+    </div>
+  </section>
+
+  <section id="tela-autenticacao" class="tela-autenticacao">
+    <div class="painel-autenticacao">
+      <div class="marca-aureus marca-autenticacao"><span class="simbolo-aureus">A</span><span>Aureus</span></div>
+      <div class="abas-autenticacao">
+        <button class="aba-autenticacao ativa" data-aba="entrar">Entrar</button>
+        <button class="aba-autenticacao" data-aba="cadastrar">Criar conta</button>
+      </div>
+      <form id="formulario-entrada" class="formulario-autenticacao">
+        <h2>Bem-vindo de volta</h2>
+        <p>Entre para acessar seu painel financeiro.</p>
+        <label>E-mail<input type="email" name="email" required autocomplete="email"></label>
+        <label>Senha<input type="password" name="senha" minlength="6" required autocomplete="current-password"></label>
+        <p class="erro-formulario" id="erro-entrada"></p>
+        <button class="botao-principal" type="submit">Entrar <i data-lucide="arrow-right"></i></button>
+      </form>
+      <form id="formulario-cadastro" class="formulario-autenticacao oculto">
+        <h2>Crie sua conta Aureus</h2>
+        <p>Comece a organizar sua vida financeira.</p>
+        <label>Nome completo<input type="text" name="nome" minlength="2" required autocomplete="name"></label>
+        <label>E-mail<input type="email" name="email" required autocomplete="email"></label>
+        <label>Senha<input type="password" name="senha" minlength="6" required autocomplete="new-password"></label>
+        <p class="erro-formulario" id="erro-cadastro"></p>
+        <button class="botao-principal" type="submit">Criar conta <i data-lucide="arrow-right"></i></button>
+      </form>
+    </div>
+  </section>
+
+  <section id="aplicativo" class="aplicativo">
+    <aside class="barra-lateral">
+      <div class="cabecalho-marca"><div class="marca-aureus"><span class="simbolo-aureus">A</span><span>Aureus</span></div><button id="botao-fechar-menu" class="botao-icone menu-mobile"><i data-lucide="x"></i></button></div>
+      <nav class="navegacao-principal">
+        <button class="item-navegacao ativo" data-tela="painel"><i data-lucide="layout-dashboard"></i><span>Painel</span></button>
+        <button class="item-navegacao" data-tela="despesas"><i data-lucide="receipt-text"></i><span>Despesas</span></button>
+        <button class="item-navegacao" data-tela="receitas"><i data-lucide="circle-dollar-sign"></i><span>Receitas</span></button>
+        <button class="item-navegacao" data-tela="dividas"><i data-lucide="hand-coins"></i><span>Dívidas</span></button>
+        <button class="item-navegacao" data-tela="saude"><i data-lucide="heart-pulse"></i><span>Saúde financeira</span></button>
+        <button class="item-navegacao" data-tela="calendario"><i data-lucide="calendar-days"></i><span>Calendário</span></button>
+        <button class="item-navegacao" data-tela="metas"><i data-lucide="target"></i><span>Metas</span></button>
+        <button class="item-navegacao" data-tela="relatorios"><i data-lucide="chart-no-axes-combined"></i><span>Relatórios</span></button>
+        <button class="item-navegacao" data-tela="livro-caixa"><i data-lucide="book-open-text"></i><span>Livro-Caixa</span></button>
+        <button class="item-navegacao" data-tela="assistente"><i data-lucide="sparkles"></i><span>Assistente Aureus</span></button>
+        <button class="item-navegacao" data-tela="exportacoes"><i data-lucide="download"></i><span>Exportações</span></button>
+      </nav>
+      <div class="rodape-lateral">
+        <button class="item-navegacao" data-tela="configuracoes"><i data-lucide="settings"></i><span>Configurações</span></button>
+        <button class="perfil-usuario" id="botao-perfil"><span class="avatar-usuario" id="avatar-usuario">U</span><span><strong id="nome-usuario">Usuário</strong><small id="email-usuario">email</small></span><i data-lucide="chevrons-up-down"></i></button>
+      </div>
+    </aside>
+
+    <main class="conteudo-principal">
+      <header class="cabecalho-principal">
+        <div class="titulo-cabecalho"><button class="botao-icone menu-mobile" id="botao-abrir-menu"><i data-lucide="menu"></i></button><div><p id="saudacao-data">Visão geral</p><h1 id="titulo-pagina">Painel financeiro</h1></div></div>
+        <div class="acoes-cabecalho"><button class="botao-secundario" id="botao-instalar-app"><i data-lucide="download"></i><span>Instalar app</span></button><button class="botao-icone" id="botao-tema" title="Alterar tema"><i data-lucide="moon"></i></button><button class="botao-icone com-notificacao" id="botao-notificacoes"><i data-lucide="bell"></i><span id="contador-notificacoes"></span></button><button class="botao-adicionar" id="botao-adicionar-global"><i data-lucide="plus"></i><span>Novo registro</span></button></div>
+      </header>
+
+      <div class="area-conteudo">
+        <section class="pagina ativa" id="pagina-painel">
+          <div class="linha-filtros"><div class="filtros-periodo" id="filtros-periodo"><button class="filtro-periodo ativo" data-periodo="mes">Este mês</button><button class="filtro-periodo" data-periodo="hoje">Hoje</button><button class="filtro-periodo" data-periodo="semana">Esta semana</button><button class="filtro-periodo" data-periodo="ano">Este ano</button><button class="filtro-periodo" data-periodo="todos">Tudo</button></div></div>
+          <div class="grade-cartoes-resumo">
+            <article class="cartao-resumo cartao-saldo"><div class="icone-resumo verde"><i data-lucide="wallet-cards"></i></div><div><p>Saldo disponível</p><strong id="resumo-saldo">R$ 0,00</strong><small id="comparativo-saldo">Receitas menos despesas pagas</small></div></article>
+            <article class="cartao-resumo"><div class="icone-resumo azul"><i data-lucide="trending-up"></i></div><div><p>Receitas recebidas</p><strong id="resumo-receitas">R$ 0,00</strong><small class="positivo" id="resumo-receitas-contagem">0 lançamentos</small></div></article>
+            <article class="cartao-resumo"><div class="icone-resumo vermelho"><i data-lucide="trending-down"></i></div><div><p>Despesas pagas</p><strong id="resumo-despesas">R$ 0,00</strong><small id="resumo-despesas-contagem">0 lançamentos</small></div></article>
+            <article class="cartao-resumo"><div class="icone-resumo amarelo"><i data-lucide="clock-3"></i></div><div><p>Despesas pendentes</p><strong id="resumo-pendentes">R$ 0,00</strong><small id="resumo-pendentes-contagem">0 pendências</small></div></article>
+            <article class="cartao-resumo"><div class="icone-resumo roxo"><i data-lucide="landmark"></i></div><div><p>Dívidas em aberto</p><strong id="resumo-dividas">R$ 0,00</strong><small id="resumo-dividas-contagem">0 dívidas</small></div></article>
+            <article class="cartao-resumo"><div class="icone-resumo verde-claro"><i data-lucide="piggy-bank"></i></div><div><p>Economia do período</p><strong id="resumo-economia">R$ 0,00</strong><small id="resumo-economia-percentual">0% da renda</small></div></article>
+          </div>
+          <div class="grade-painel">
+            <article class="painel-grafico"><div class="cabecalho-painel"><div><p>Movimentação financeira</p><h2>Receitas x despesas</h2></div><span class="legenda"><i class="legenda-verde"></i>Receitas</span></div><canvas id="grafico-painel"></canvas></article>
+            <article class="painel-alertas"><div class="cabecalho-painel"><div><p>Atividade</p><h2>Alertas financeiros</h2></div><button class="botao-texto" data-tela="calendario">Ver calendário</button></div><div id="lista-alertas-painel" class="lista-alertas"></div></article>
+          </div>
+          <article class="painel-transacoes"><div class="cabecalho-painel"><div><p>Movimentações recentes</p><h2>Últimos lançamentos</h2></div><button class="botao-texto" data-tela="livro-caixa">Ver livro-caixa</button></div><div id="lista-lancamentos-painel" class="lista-lancamentos"></div></article>
+        </section>
+
+        <section class="pagina" id="pagina-despesas"><div class="cabecalho-lista"><div><p class="descricao-pagina">Controle seus gastos</p><h2>Despesas</h2></div><button class="botao-principal" data-acao="nova-despesa"><i data-lucide="plus"></i> Nova despesa</button></div><div class="barra-ferramentas"><label class="campo-busca"><i data-lucide="search"></i><input id="busca-despesas" type="search" placeholder="Buscar despesas"></label><select id="filtro-categoria-despesas" class="selecao-filtro"><option value="">Todas as categorias</option></select><select id="filtro-status-despesas" class="selecao-filtro"><option value="">Todos os status</option><option value="pago">Pago</option><option value="pendente">Pendente</option></select></div><div id="lista-despesas" class="lista-tabela"></div></section>
+        <section class="pagina" id="pagina-receitas"><div class="cabecalho-lista"><div><p class="descricao-pagina">Acompanhe suas entradas</p><h2>Receitas</h2></div><button class="botao-principal" data-acao="nova-receita"><i data-lucide="plus"></i> Nova receita</button></div><div class="barra-ferramentas"><label class="campo-busca"><i data-lucide="search"></i><input id="busca-receitas" type="search" placeholder="Buscar receitas"></label><select id="filtro-status-receitas" class="selecao-filtro"><option value="">Todas</option><option value="recebido">Recebidas</option><option value="previsto">Previstas</option></select></div><div id="lista-receitas" class="lista-tabela"></div></section>
+        <section class="pagina" id="pagina-dividas"><div class="cabecalho-lista"><div><p class="descricao-pagina">Planeje e quite seus compromissos</p><h2>Dívidas</h2></div><button class="botao-principal" data-acao="nova-divida"><i data-lucide="plus"></i> Nova dívida</button></div><div id="lista-dividas" class="grade-dividas"></div></section>
+        <section class="pagina" id="pagina-saude">
+          <div class="cabecalho-lista"><div><p class="descricao-pagina">Uma leitura clara da sua situação financeira</p><h2>Saúde Financeira Aureus</h2></div></div>
+          <div class="grade-saude"><article class="cartao-pontuacao"><div class="cabecalho-painel"><div><p>Pontuação atual</p><h2 id="titulo-saude">Situação financeira</h2></div></div><div class="medidor-saude"><svg viewBox="0 0 180 180"><circle class="trilha-medidor" cx="90" cy="90" r="72"></circle><circle id="circulo-saude" class="progresso-medidor" cx="90" cy="90" r="72"></circle></svg><div class="valor-medidor"><strong id="pontuacao-saude">--</strong><span>de 100</span></div></div><p id="mensagem-saude" class="mensagem-saude">Dados insuficientes para uma avaliação completa</p></article><article class="painel-diagnostico"><div class="cabecalho-painel"><div><p>Análise personalizada</p><h2>Diagnóstico</h2></div></div><div id="lista-diagnostico" class="lista-diagnostico"></div></article></div>
+          <div class="grade-indicadores-saude"><article><p>% da renda comprometida</p><strong id="saude-comprometimento">--</strong><div class="barra-indicador"><span id="barra-comprometimento"></span></div></article><article><p>% economizado</p><strong id="saude-economia">--</strong><div class="barra-indicador"><span id="barra-economia"></span></div></article><article><p>Dívidas em relação à renda</p><strong id="saude-dividas">--</strong><div class="barra-indicador amarelo"><span id="barra-dividas"></span></div></article></div>
+          <div class="grade-saude-inferior"><article class="painel-grafico"><div class="cabecalho-painel"><div><p>Projeção</p><h2>Simulador de economia</h2></div></div><div class="simulador"><label>Redução de gastos (%)<input id="reducao-gastos" type="range" min="0" max="50" value="10"><output id="valor-reducao">10%</output></label><label>Período (meses)<input id="meses-economia" type="range" min="1" max="24" value="6"><output id="valor-meses">6 meses</output></label><div class="resultado-simulador"><p>Economia estimada no período</p><strong id="resultado-simulador">R$ 0,00</strong><small>Simulação baseada em gastos pagos</small></div></div></article><article class="painel-plano"><div class="cabecalho-painel"><div><p>Meu plano financeiro</p><h2>Próximas ações</h2></div></div><div id="lista-plano" class="lista-plano"></div></article></div>
+        </section>
+        <section class="pagina" id="pagina-calendario"><div class="cabecalho-lista"><div><p class="descricao-pagina">Sua agenda financeira inteligente</p><h2>Calendário financeiro</h2></div><div class="botoes-segmentados"><button class="botao-segmentado ativo" data-modo-calendario="mes">Mês</button><button class="botao-segmentado" data-modo-calendario="semana">Semana</button><button class="botao-segmentado" data-modo-calendario="dia">Dia</button></div></div><div class="layout-calendario"><article class="painel-calendario"><div class="navegacao-calendario"><button class="botao-icone" id="calendario-anterior"><i data-lucide="chevron-left"></i></button><h3 id="titulo-calendario"></h3><button class="botao-icone" id="calendario-hoje">Hoje</button><button class="botao-icone" id="calendario-proximo"><i data-lucide="chevron-right"></i></button></div><div class="dias-semana"><span>Dom</span><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span></div><div id="grade-calendario" class="grade-calendario"></div></article><aside class="painel-fluxo"><h3>Previsão dos próximos 7 dias</h3><div class="fluxo-resumo"><div><span>Saldo inicial</span><strong id="fluxo-inicial">R$ 0,00</strong></div><div><span>Receitas previstas</span><strong class="positivo" id="fluxo-receitas">R$ 0,00</strong></div><div><span>Despesas previstas</span><strong class="negativo" id="fluxo-despesas">R$ 0,00</strong></div><hr><div><span>Saldo final projetado</span><strong id="fluxo-final">R$ 0,00</strong></div></div><p class="aviso-projecao"><i data-lucide="info"></i> Valores previstos não representam dinheiro recebido ou pago.</p></aside></div></section>
+        <section class="pagina" id="pagina-metas"><div class="cabecalho-lista"><div><p class="descricao-pagina">Transforme objetivos em planos</p><h2>Metas financeiras</h2></div><button class="botao-principal" data-acao="nova-meta"><i data-lucide="plus"></i> Nova meta</button></div><div id="lista-metas" class="grade-metas"></div></section>
+        <section class="pagina" id="pagina-relatorios"><div class="cabecalho-lista"><div><p class="descricao-pagina">Entenda sua evolução financeira</p><h2>Relatórios</h2></div><button class="botao-principal" id="botao-imprimir"><i data-lucide="printer"></i> Imprimir relatório</button></div><div class="grade-relatorios"><article class="painel-grafico"><div class="cabecalho-painel"><h2>Receitas e despesas por mês</h2></div><canvas id="grafico-relatorio-mensal"></canvas></article><article class="painel-grafico"><div class="cabecalho-painel"><h2>Despesas por categoria</h2></div><canvas id="grafico-categorias"></canvas></article></div><div id="resumo-relatorio" class="resumo-relatorio"></div></section>
+        <section class="pagina" id="pagina-livro-caixa"><div class="cabecalho-lista"><div><p class="descricao-pagina">Auditoria completa das movimentações</p><h2>Livro-Caixa Aureus</h2></div><button class="botao-principal" id="botao-exportar-caixa"><i data-lucide="download"></i> Exportar CSV</button></div><div class="cartoes-conferencia"><article><p>Saldo de abertura</p><strong id="caixa-abertura">R$ 0,00</strong></article><article><p>Entradas</p><strong class="positivo" id="caixa-entradas">R$ 0,00</strong></article><article><p>Saídas</p><strong class="negativo" id="caixa-saidas">R$ 0,00</strong></article><article><p>Saldo de fechamento</p><strong id="caixa-fechamento">R$ 0,00</strong></article></div><div class="barra-ferramentas"><label class="campo-busca"><i data-lucide="search"></i><input id="busca-caixa" type="search" placeholder="Buscar movimentação"></label><select id="filtro-tipo-caixa" class="selecao-filtro"><option value="">Todos os tipos</option><option value="entrada">Entradas</option><option value="saida">Saídas</option><option value="ajuste">Ajustes</option></select></div><div id="lista-livro-caixa" class="lista-tabela"></div></section>
+        <section class="pagina" id="pagina-assistente"><div class="cabecalho-lista"><div><p class="descricao-pagina">Orientação financeira baseada nos seus dados reais</p><h2>Assistente Aureus</h2></div><span class="selo-assistente"><i data-lucide="hammer"></i> IA em desenvolvimento</span></div><div class="layout-assistente"><article class="painel-conversa"><div class="cabecalho-conversa"><div class="avatar-assistente"><i data-lucide="sparkles"></i></div><div><h3>Aure</h3><p><span class="indicador-online"></span> Disponível para analisar</p></div></div><div id="historico-conversa" class="historico-conversa"><div class="mensagem-assistente"><p><strong>IA em desenvolvimento.</strong> As respostas são baseadas em regras locais e nos dados cadastrados. Olá! Posso ajudar a decidir uma compra, organizar uma meta ou orientar seus próximos investimentos. Exemplos: “Posso gastar R$ 35 em pizza hoje?” ou “Como devo investir para minha meta?”</p></div></div><div class="acoes-rapidas"><button data-pergunta="Posso fazer uma compra hoje?"><i data-lucide="shopping-bag"></i> Posso comprar hoje?</button><button data-pergunta="Como estou para investir?"><i data-lucide="trending-up"></i> Investimentos</button><button data-pergunta="Como posso alcançar minhas metas?"><i data-lucide="target"></i> Metas</button></div><form id="formulario-assistente" class="formulario-assistente"><label class="campo-mensagem"><input id="entrada-assistente" type="text" placeholder="Pergunte sobre gastos, metas ou investimentos..." autocomplete="off"><button type="submit" class="botao-enviar" title="Enviar pergunta"><i data-lucide="send"></i></button></label></form></article><aside class="painel-investimentos"><div class="cabecalho-painel"><div><p>Planejamento</p><h2>Seu plano de investimentos</h2></div></div><div class="controles-investimento"><label>Perfil<select id="perfil-investidor"><option value="conservador">Conservador</option><option value="moderado">Moderado</option><option value="arrojado">Arrojado</option></select></label><label>Meta<select id="meta-investimento"><option value="geral">Reserva geral</option></select></label><label>Prazo<select id="prazo-investimento"><option value="curto">Até 1 ano</option><option value="medio" selected>1 a 3 anos</option><option value="longo">Mais de 3 anos</option></select></label></div><div id="recomendacao-investimento" class="recomendacao-investimento"></div><p class="aviso-investimento"><i data-lucide="info"></i> Orientação educativa. Produtos reais devem considerar liquidez, impostos, riscos e seu assessor financeiro.</p></aside></div></section>
+        <section class="pagina" id="pagina-exportacoes"><div class="cabecalho-lista"><div><p class="descricao-pagina">Relatórios financeiros completos</p><h2>Central de exportações</h2></div></div><div class="filtros-exportacao"><label>Período<select id="periodo-exportacao"><option value="todos">Todo o histórico</option><option value="mes">Este mês</option><option value="3meses">Últimos 3 meses</option><option value="6meses">Últimos 6 meses</option><option value="ano">Este ano</option><option value="personalizado">Período personalizado</option></select></label><label id="campo-data-inicial" class="campo-periodo-personalizado oculto">Data inicial<input id="data-inicial-exportacao" type="date"></label><label id="campo-data-final" class="campo-periodo-personalizado oculto">Data final<input id="data-final-exportacao" type="date"></label></div><div class="previa-exportacao"><div><p>Prévia do relatório</p><strong id="previa-exportacao">Nenhum dado selecionado</strong></div><button class="botao-texto" id="botao-atualizar-previa">Atualizar prévia</button></div><div class="grade-exportacoes"><article><div class="icone-exportacao"><i data-lucide="file-spreadsheet"></i></div><h3>Excel</h3><p>Exporte seus dados financeiros em planilhas organizadas, com indicadores, gráficos e relatórios completos.</p><button class="botao-secundario" id="botao-exportar-excel">Baixar Excel (.xlsx)</button></article><article><div class="icone-exportacao"><i data-lucide="file-text"></i></div><h3>CSV</h3><p>Exporte suas movimentações em formato de dados universal, compatível com diferentes ferramentas.</p><button class="botao-secundario" id="botao-exportar-csv">Baixar CSV (.csv)</button></article><article><div class="icone-exportacao"><i data-lucide="printer"></i></div><h3>PDF</h3><p>Gere um relatório financeiro completo, com gráficos, indicadores, despesas, receitas e saúde financeira.</p><button class="botao-secundario" id="botao-exportar-pdf">Gerar relatório PDF</button></article></div></section>
+        <section class="pagina" id="pagina-configuracoes"><div class="cabecalho-lista"><div><p class="descricao-pagina">Personalize sua conta Aureus</p><h2>Configurações</h2></div></div><div class="grade-configuracoes"><article><h3>Perfil</h3><label>Nome<input id="configuracao-nome" type="text"></label><label>URL do servidor da IA (opcional)<input id="configuracao-api" type="url" placeholder="https://sua-api.onrender.com/api/assistente"></label><label></label>Alertas com antecedência<select id="configuracao-alertas"><option value="7">7 dias</option><option value="3">3 dias</option><option value="1">1 dia</option></select></label><button class="botao-principal" id="botao-salvar-configuracoes">Salvar alterações</button></article><article><h3>Dados locais</h3><p>Os dados são armazenados neste dispositivo e isolados por usuário.</p><button class="botao-secundario botao-perigo" id="botao-sair">Sair da conta</button></article></div></section>
+      </div>
+    </main>
+  </section>
+
+  <div id="cortina-modal" class="cortina-modal"><section id="modal-registro" class="modal-registro"><div class="cabecalho-modal"><div><p id="subtitulo-modal">Novo lançamento</p><h2 id="titulo-modal">Adicionar registro</h2></div><button class="botao-icone" id="fechar-modal"><i data-lucide="x"></i></button></div><div id="conteudo-modal" class="conteudo-modal"></div></section></div>
+  <aside id="painel-notificacoes" class="painel-notificacoes"><div class="cabecalho-painel-notificacoes"><h2>Notificações</h2><button class="botao-icone" id="fechar-notificacoes"><i data-lucide="x"></i></button></div><div id="lista-notificacoes"></div></aside>
+  <div id="contaniner-toast" class="contaniner-toast"></div>
+  <script src="configuracao-api.js"></script>
+  <script src="js.js"></script>
+</body>
+</html>
