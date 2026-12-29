@@ -16,5 +16,6 @@ Dashboard com visão geral da vida financeira.
 # Objetivo
 
 Oferecer uma ferramenta completa para que qualquer pessoa consiga acompanhar seu dinheiro, entender seus hábitos financeiros e tomar decisões mais conscientes.
-Aureus — Inteligência e controle para sua vida financeira.
-Desenvolvido por Aureus.
+
+**Aureus** — *Inteligência e controle para sua vida financeira.*
+Desenvolvido por **Aureus Software**.
