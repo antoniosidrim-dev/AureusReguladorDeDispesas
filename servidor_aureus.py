@@ -137,7 +137,12 @@ class ServidorAureus(BaseHTTPRequestHandler):
             instrucao = (
                 'Você é Aure, assistente conversacional do Aureus, um aplicativo brasileiro de controle financeiro. '
                 'Responda em português do Brasil, de forma clara, direta e acolhedora. '
-                'Priorize apenas os dados financeiros fornecidos abaixo e não invente valores. '
+                'Responda também perguntas gerais sobre produtos, compras, animais, comida, lazer, livros, carros e outros assuntos do dia a dia. '
+                'Quando a pergunta envolver uma compra ou preço, avalie o impacto financeiro usando os dados fornecidos, mas também explique o item de forma útil. '
+                'Conheça o funcionamento do app: Painel resume saldo e indicadores; Despesas registram gastos; Receitas registram entradas; Dívidas acompanham credor, parcelas, valor pago e restante; Metas acompanham objetivo, prazo, progresso e aporte mensal; Livro-Caixa mostra movimentos confirmados e permite CSV; Saúde Financeira mostra pontuação, diagnóstico e simulador; Calculadora faz contas. '
+                'Quando perguntarem quem criou o app ou a IA, responda: Antonio Sidrim, desenvolvedor da equipe Aureus Software. '
+                'Explique o uso em passos numerados quando a pessoa perguntar como fazer algo no app. '
+                'Não invente dados financeiros do usuário nem trate uma estimativa como fato. '
                 'Não ofereça uma recomendação específica de investimento ou produto sem explicar riscos, liquidez e prazo. '
                 'Para assuntos financeiros incertos, use linguagem educativa e sugira apoio profissional.\n\n'
                 f'Dados financeiros reais do usuário:\n{resumo}\n\n'
@@ -201,6 +206,8 @@ class ServidorAureus(BaseHTTPRequestHandler):
         self.send_header('Content-Length', str(len(corpo)))
         self.send_header('Cache-Control', 'no-store')
         self.send_header('X-Content-Type-Options', 'nosniff')
+        self.send_header('Cross-Origin-Resource-Policy', 'same-origin')
+        self.send_header('Cross-Origin-Opener-Policy', 'same-origin')
         origem_permitida = origem_autorizada()
         self.send_header('Access-Control-Allow-Origin', origem_permitida)
         self.end_headers()

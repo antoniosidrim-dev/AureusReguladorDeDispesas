@@ -29,6 +29,7 @@ jobs:
           mkdir -p site
           cp index.html site/
           cp Style.css site/
+          cp calculadora.css site/
           cp js.js site/
           cp configuracao-api.js site/
           cp manifest.webmanifest site/
