@@ -3,6 +3,7 @@ const chaveSessao = 'aureusSessaoAtiva';
 const chaveDados = 'aureusDados';
 const chaveSessaoSegura = 'aureusSessaoExpiraEm';
 const chaveTentativasLogin = 'aureusTentativasLogin';
+const prefixoHistoricoAssistente = 'aureusAssistenteHistorico:';
 
 const categoriasPadrao = ['Alimentação','Moradia','Transporte','Saúde','Educação','Lazer','Compras','Assinaturas','Contas básicas','Outros'];
 let usuarioAtual = null;
@@ -28,6 +29,23 @@ function analisarData(valor){if(!valor)return null;const partes=valor.slice(0,10
 function formatarDinheiro(valor){return formatadorDinheiro.format(Number(valor)||0)}
 function formatarData(valor){const data=typeof valor==='string'?analisarData(valor):valor;return data?formatadorData.format(data):'-'}
 function converterDecimal(valor){const numero=typeof valor==='string'?Number(valor.replace(',','.')):Number(valor);return Number.isFinite(numero)?Math.round(numero*100)/100:0}
+
+function chaveHistoricoAssistente(){return usuarioAtual?.id?`${prefixoHistoricoAssistente}${usuarioAtual.id}`:null}
+function contemDadoSensivelAssistente(texto){return /\b(senha|password|token|chave secreta|codigo de seguranca|cpf|rg|cartao de credito|numero do cartao|sou gay|sou lesbica|sou trans|estou triste|estou deprimido|estou ansioso|minha doenca|meu diagnostico)\b/i.test(String(texto||'').normalize('NFD').replace(/[\u0300-\u036f]/g,''))}
+function salvarHistoricoAssistente(pergunta,resposta,tipo='normal'){
+  const chave=chaveHistoricoAssistente();if(!chave)return;
+  if(contemDadoSensivelAssistente(pergunta)){console.info('Mensagem sensível mantida apenas nesta sessão e não salva no histórico local.');return}
+  try{const atual=JSON.parse(localStorage.getItem(chave)||'[]');const historico=Array.isArray(atual)?atual:[];historico.push({pergunta:String(pergunta||''),resposta:String(resposta||''),tipo,em:agoraIso()});localStorage.setItem(chave,JSON.stringify(historico.slice(-100)))}catch(erro){console.warn('Não foi possível salvar a conversa local:',erro)}
+}
+function carregarHistoricoAssistente(){
+  const historicoElemento=document.getElementById('historico-conversa');const chave=chaveHistoricoAssistente();if(!historicoElemento||!chave)return;
+  try{const historico=JSON.parse(localStorage.getItem(chave)||'[]');if(!Array.isArray(historico)||!historico.length)return;historicoElemento.innerHTML='';historico.slice(-100).forEach(item=>{if(!item||typeof item.pergunta!=='string'||typeof item.resposta!=='string')return;historicoElemento.insertAdjacentHTML('beforeend',`<div class="mensagem-usuario"><p>${escapeHtml(item.pergunta)}</p></div><div class="mensagem-assistente ${item.tipo==='atencao'?'atencao':'normal'}"><p>${item.resposta}</p></div>`)});historicoElemento.scrollTop=historicoElemento.scrollHeight}catch(erro){console.warn('Histórico local inválido:',erro)}
+}
+function limparConversaAssistente(){
+  const chave=chaveHistoricoAssistente();if(!chave)return;
+  if(!window.confirm('Apagar somente o histórico de conversa deste usuário?'))return;
+  localStorage.removeItem(chave);const historicoElemento=document.getElementById('historico-conversa');if(historicoElemento)historicoElemento.innerHTML='<div class="mensagem-assistente"><p><strong>Olá! Sou o Aure.</strong> A inteligência própria do Aureus está sendo preparada. Enquanto isso, posso fazer cálculos, explicar o funcionamento do aplicativo e analisar compras com os dados registrados localmente.</p></div>';mostrarToast('Conversa apagada');
+}
 
 function personalizarInterface(){
   const textos={
@@ -130,6 +148,7 @@ function iniciarApp(){
   document.getElementById('botao-salvar-configuracoes').addEventListener('click',salvarConfiguracoes);
   document.getElementById('botao-sair').addEventListener('click',sairUsuario);
   const formularioAssistente=document.getElementById('formulario-assistente');if(formularioAssistente)formularioAssistente.addEventListener('submit',enviarPerguntaAssistente);
+  document.getElementById('botao-limpar-conversa')?.addEventListener('click',limparConversaAssistente);
   document.querySelectorAll('[data-pergunta]').forEach(botao=>botao.addEventListener('click',()=>executarRespostaAssistente(botao.dataset.pergunta)));
   document.getElementById('perfil-investidor')?.addEventListener('change',atualizarRecomendacaoInvestimento);
   document.getElementById('meta-investimento')?.addEventListener('change',atualizarRecomendacaoInvestimento);
@@ -199,7 +218,7 @@ function sincronizarDividaAutomatica(){const deficit=calcularDeficitSaldo();let 
 function calcularTotais(periodo='todos'){sincronizarDividaAutomatica();const receitas=dadosUsuario.receitas.filter(item=>item.status==='recebido'&&registroDentroPeriodo(item.data,periodo));const despesas=dadosUsuario.despesas.filter(item=>item.status==='pago'&&registroDentroPeriodo(item.dataPagamento||item.data,periodo));const pendentes=dadosUsuario.despesas.filter(item=>item.status==='pendente'&&registroDentroPeriodo(item.data,periodo));const totalReceitas=receitas.reduce((total,item)=>total+converterDecimal(item.valor),0);const totalDespesas=despesas.reduce((total,item)=>total+converterDecimal(item.valor),0);const totalPendentes=pendentes.reduce((total,item)=>total+converterDecimal(item.valor),0);const totalDividas=dadosUsuario.dividas.reduce((total,item)=>total+Math.max(0,converterDecimal(item.valor)-converterDecimal(item.valorPago)),0);const economia=totalReceitas-totalDespesas;return{receitas:totalReceitas,despesas:totalDespesas,pendentes:totalPendentes,dividas:totalDividas,economia}}
 
 function atualizarInterfaceCompleta(){
-  document.getElementById('nome-usuario').textContent=usuarioAtual.nome;document.getElementById('email-usuario').textContent=usuarioAtual.email;document.getElementById('avatar-usuario').textContent=usuarioAtual.nome.charAt(0).toUpperCase();document.getElementById('configuracao-nome').value=usuarioAtual.nome;document.getElementById('configuracao-alertas').value=dadosUsuario.configuracoes?.alertaAntecedencia||7;const campoApi=document.getElementById('configuracao-api');if(campoApi)campoApi.value=localStorage.getItem('aureusApiUrl')||'';
+  document.getElementById('nome-usuario').textContent=usuarioAtual.nome;document.getElementById('email-usuario').textContent=usuarioAtual.email;document.getElementById('avatar-usuario').textContent=usuarioAtual.nome.charAt(0).toUpperCase();document.getElementById('configuracao-nome').value=usuarioAtual.nome;document.getElementById('configuracao-alertas').value=dadosUsuario.configuracoes?.alertaAntecedencia||7;
   document.body.classList.toggle('modo-escuro',dadosUsuario.configuracoes?.tema==='escuro');
   sincronizarDividaAutomatica();salvarDados();popularCategorias();atualizarDashboard();renderizarDespesas();renderizarReceitas();renderizarDividas();atualizarSaude();renderizarCalendario();renderizarMetas();renderizarRelatorios();renderizarLivroCaixa();atualizarNotificacoes();atualizarAssistente();
 }
@@ -282,7 +301,7 @@ function renderizarRelatorios(){if(typeof Chart==='undefined')return;const mensa
 
 function renderizarLivroCaixa(){const busca=document.getElementById('busca-caixa')?.value.toLowerCase()||'';const tipo=document.getElementById('filtro-tipo-caixa')?.value||'';let movimentos=[...dadosUsuario.movimentos];movimentos=movimentos.filter(item=>(!busca||item.descricao.toLowerCase().includes(busca)||item.categoria?.toLowerCase().includes(busca))&&(!tipo||item.tipo===tipo)).sort((a,b)=>(b.data||'').localeCompare(a.data||''));let saldo=0,entradas=0,saidas=0;const movimentosOrdenados=[...movimentos].sort((a,b)=>(a.data||'').localeCompare(b.data||''));const linhas=movimentosOrdenados.map(item=>{if(item.tipo==='entrada')entradas+=converterDecimal(item.valor);else if(item.tipo==='saida')saidas+=converterDecimal(item.valor);saldo=entradas-saidas;return {...item,saldo}}).reverse();document.getElementById('caixa-abertura').textContent=formatarDinheiro(0);document.getElementById('caixa-entradas').textContent=formatarDinheiro(entradas);document.getElementById('caixa-saidas').textContent=formatarDinheiro(saidas);document.getElementById('caixa-fechamento').textContent=formatarDinheiro(saldo);const alvo=document.getElementById('lista-livro-caixa');if(!linhas.length){alvo.innerHTML=estadoVazio('book-open-text','Nenhuma movimentação registrada','Entradas e saídas efetivas aparecerão neste livro.');return}alvo.innerHTML=`<div class="cabecalho-tabela"><span>Movimentação</span><span>Tipo</span><span>Data</span><span>Entrada</span><span>Saída</span><span>Saldo</span></div>`+linhas.map(item=>`<div class="linha-tabela"><div><strong>${escapeHtml(item.descricao)}</strong><small>${escapeHtml(item.categoria||item.origem||'Ajuste')} · ${escapeHtml(item.status||'confirmado')}</small></div><span>${item.tipo==='entrada'?'Entrada':item.tipo==='saida'?'Saída':'Ajuste'}</span><span>${formatarData(item.data)}</span><strong class="valor-tabela entrada">${item.tipo==='entrada'?formatarDinheiro(item.valor):'-'}</strong><strong class="valor-tabela saida">${item.tipo==='saida'?formatarDinheiro(item.valor):'-'}</strong><strong>${formatarDinheiro(item.saldo)}</strong></div>`).join('')}
 
-function salvarConfiguracoes(){const nome=document.getElementById('configuracao-nome').value.trim();if(nome.length<2){mostrarToast('Informe um nome válido','erro');return}usuarioAtual.nome=nome;const usuarios=obterUsuarios();if(usuarios[usuarioAtual.email])usuarios[usuarioAtual.email].nome=nome;salvarUsuarios(usuarios);dadosUsuario.configuracoes=dadosUsuario.configuracoes||{};dadosUsuario.configuracoes.alertaAntecedencia=Number(document.getElementById('configuracao-alertas').value);const campoApi=document.getElementById('configuracao-api')?.value.trim();if(campoApi&&validarUrlApiAureus(campoApi)){localStorage.setItem('aureusApiUrl',validarUrlApiAureus(campoApi));window.AUREUS_API_URL=validarUrlApiAureus(campoApi)}else if(campoApi){mostrarToast('URL de API inválida','erro');return}else{localStorage.removeItem('aureusApiUrl');window.AUREUS_API_URL='/api/assistente'};salvarDados();localStorage.setItem(chaveSessao,JSON.stringify(usuarioAtual));atualizarInterfaceCompleta();mostrarToast('Configurações salvas')}
+function salvarConfiguracoes(){const nome=document.getElementById('configuracao-nome').value.trim();if(nome.length<2){mostrarToast('Informe um nome válido','erro');return}usuarioAtual.nome=nome;const usuarios=obterUsuarios();if(usuarios[usuarioAtual.email])usuarios[usuarioAtual.email].nome=nome;salvarUsuarios(usuarios);dadosUsuario.configuracoes=dadosUsuario.configuracoes||{};dadosUsuario.configuracoes.alertaAntecedencia=Number(document.getElementById('configuracao-alertas').value);salvarDados();localStorage.setItem(chaveSessao,JSON.stringify(usuarioAtual));atualizarInterfaceCompleta();mostrarToast('Configurações salvas')}
 function alternarTema(){dadosUsuario.configuracoes=dadosUsuario.configuracoes||{};dadosUsuario.configuracoes.tema=dadosUsuario.configuracoes.tema==='escuro'?'claro':'escuro';document.body.classList.toggle('modo-escuro',dadosUsuario.configuracoes.tema==='escuro');salvarDados()}
 
 function obterPeriodoExportacao(){
@@ -603,6 +622,7 @@ function inicializarCalculadoras(){
 }
 
 function atualizarAssistente(){
+  carregarHistoricoAssistente();
   const selectMeta=document.getElementById('meta-investimento');if(selectMeta){const valorAtual=selectMeta.value||'geral';selectMeta.innerHTML='<option value="geral">Reserva geral</option>'+dadosUsuario.metas.map(meta=>`<option value="${escapeHtml(meta.id)}">${escapeHtml(meta.nome)}</option>`).join('');if([...selectMeta.options].some(opcao=>opcao.value===valorAtual))selectMeta.value=valorAtual}
   atualizarRecomendacaoInvestimento();
 }
@@ -612,14 +632,12 @@ function enviarPerguntaAssistente(evento){evento.preventDefault();const entrada=
 async function executarRespostaAssistente(pergunta){
   const historico=document.getElementById('historico-conversa');
   if(!historico){await responderAssistente(pergunta);return}
-  historico.insertAdjacentHTML('beforeend','<div class="digitacao-assistente"><span></span><span></span><span></span></div>');historico.scrollTop=historico.scrollHeight;
+  historico.insertAdjacentHTML('beforeend','<div class="digitacao-assistente"><span></span><span></span><span></span></div>');const digitacao=historico.lastElementChild;historico.scrollTop=historico.scrollHeight;
   await new Promise(resolve=>setTimeout(resolve,360));
-  try{await responderAssistente(pergunta)}finally{const digitacao=historico.querySelector('.digitacao-assistente:last-of-type');if(digitacao)digitacao.remove()}
+  try{await responderAssistente(pergunta)}finally{if(digitacao?.isConnected)digitacao.remove()}
 }
 
-function adicionarMensagemAssistente(pergunta,resposta,tipo='normal'){const historico=document.getElementById('historico-conversa');if(!historico)return;historico.insertAdjacentHTML('beforeend',`<div class="mensagem-usuario"><p>${escapeHtml(pergunta)}</p></div><div class="mensagem-assistente ${tipo}"><p>${resposta}</p></div>`);historico.scrollTop=historico.scrollHeight}
-
-let historicoFinanceiroAssistente=[];
+function adicionarMensagemAssistente(pergunta,resposta,tipo='normal'){const historico=document.getElementById('historico-conversa');if(!historico)return;historico.insertAdjacentHTML('beforeend',`<div class="mensagem-usuario"><p>${escapeHtml(pergunta)}</p></div><div class="mensagem-assistente ${tipo}"><p>${resposta}</p></div>`);salvarHistoricoAssistente(pergunta,resposta,tipo);historico.scrollTop=historico.scrollHeight}
 
 function analisarCalculoAssistente(texto){
   const trecho=String(texto||'').match(/[\d][\d\s.,()]*[+\-*\/%][\d\s.,()+\-*\/%@]*/)?.[0];
@@ -645,7 +663,7 @@ function normalizarPerguntaAssistente(pergunta){
 }
 
 function responderAjudaApp(texto){
-  if(/quem criou|quem fez|quem desenvolveu|autor|criador|desenvolvedor/.test(texto))return '<strong>O Aureus foi criado por Antonio Sidrim, desenvolvedor da equipe Aureus Software.</strong><br>Eu sou o Aure, o assistente criado para orientar você no uso do app e nas suas decisões financeiras.';
+  if(/quem criou|quem te criou|quem fez|quem desenvolveu|quem te desenvolveu|quem criou voce|autor|criador|desenvolvedor/.test(texto))return '<strong>Antonio Sidrim da empresa Aureus Software.</strong><br>Eu sou o Aure, o assistente criado para orientar você no uso do app e nas suas decisões financeiras.';
   if(/meta|objetivo/.test(texto)&&/como|criar|cadastrar|funciona|fazer|usar|acessar|passo/.test(texto))return '<strong>Como criar uma meta:</strong><br>1. Abra <strong>Metas</strong> no menu lateral.<br>2. Clique em <strong>Nova meta</strong>.<br>3. Informe o nome, o valor desejado, o valor já guardado e o prazo.<br>4. Clique em <strong>Salvar meta</strong>.<br><br>Depois o Aureus calcula o progresso e estima quanto você precisa guardar por mês.';
   if(/livro.?caixa|caixa/.test(texto)&&/como|funciona|usar|ver|acessar|passo/.test(texto))return '<strong>Como funciona o Livro-Caixa:</strong><br>1. Abra <strong>Livro-Caixa</strong> no menu lateral.<br>2. Consulte entradas, saídas, saldo de fechamento e histórico.<br>3. Use a busca e o filtro por tipo para localizar movimentos.<br>4. Clique em <strong>Exportar CSV</strong> se quiser baixar os dados.<br><br>O Livro-Caixa registra os movimentos efetivamente confirmados.';
   if(/saude financeira|saude/.test(texto)&&/como|funciona|entender|ver|acessar|passo/.test(texto))return '<strong>Como funciona a Saúde Financeira:</strong><br>1. Abra <strong>Saúde financeira</strong>.<br>2. Veja sua pontuação de 0 a 100.<br>3. Confira comprometimento da renda, economia, dívidas e diagnóstico.<br>4. Use o simulador para estimar economia reduzindo gastos.<br>5. Siga as próximas ações sugeridas pelo Aureus.';
@@ -660,6 +678,7 @@ function responderAjudaApp(texto){
 async function responderAssistente(pergunta){
   const textoOriginal=String(pergunta||'').trim();
   const texto=normalizarPerguntaAssistente(textoOriginal);
+  window.AureusIntelligence?.registrarContexto(textoOriginal);
   const totais=calcularTotais('todos');
   sincronizarDividaAutomatica();const dividasRestantes=dadosUsuario.dividas.reduce((total,item)=>total+Math.max(0,converterDecimal(item.valor)-converterDecimal(item.valorPago)),0);
   const pendentes=dadosUsuario.despesas.filter(item=>item.status==='pendente');
@@ -673,12 +692,16 @@ async function responderAssistente(pergunta){
   const temDados=totais.receitas>0||totais.despesas>0||dadosUsuario.dividas.length>0||dadosUsuario.metas.length>0;
   let resposta='';
 
-  historicoFinanceiroAssistente.push(textoOriginal);if(historicoFinanceiroAssistente.length>8)historicoFinanceiroAssistente.shift();
-
   const calculo=analisarCalculoAssistente(textoOriginal);
   if(calculo){
     resposta=calculo.resultado?`<strong>Resultado: ${escapeHtml(calculo.resultado)}</strong>`:`<strong>Não consegui calcular.</strong><br>${escapeHtml(calculo.erro)}`;
     adicionarMensagemAssistente(textoOriginal,resposta,calculo.resultado?'normal':'atencao');return;
+  }
+
+  const respostaUniversal=window.AureusIntelligence?.respostaConversacionalUniversal(textoOriginal);
+  if(respostaUniversal){
+    window.AureusIntelligence?.registrarConversacaoUniversal(textoOriginal,respostaUniversal);
+    adicionarMensagemAssistente(textoOriginal,respostaUniversal);return;
   }
 
   const ajudaApp=responderAjudaApp(texto);
@@ -746,44 +769,12 @@ async function responderAssistente(pergunta){
   }else if(/tchau|ate logo|ate mais|sair/.test(texto)){
       resposta='Até mais! Quando precisar decidir uma compra, revisar uma meta ou avaliar investimentos, basta abrir o Assistente Aureus.';
     }else{
-      resposta=await consultarGeminiAureus(textoOriginal);
+      const paginaSolicitada=window.AureusIntelligence?.detectarNavegacao(textoOriginal);
+      if(paginaSolicitada){abrirTela(paginaSolicitada);resposta=`<strong>Abri a área ${escapeHtml(paginaSolicitada.replace('-', ' '))}.</strong><br>Você pode continuar por aqui ou me perguntar como usar essa seção.`}
+      else{const respostaInteligente=window.AureusIntelligence?.respostaContextual(textoOriginal,{totais:{receitas:totais.receitas,despesas:totais.despesas,pendentes:totais.pendentes,dividas:dividasRestantes,economia:totais.economia}});resposta=respostaInteligente||'Tudo bem, ainda não entendi completamente. Pode explicar com outras palavras ou me dizer o que você está tentando fazer? Eu posso ajudar passo a passo.'}
     }
   }
   adicionarMensagemAssistente(textoOriginal,resposta,resposta.includes('Não recomendo')||resposta.includes('Dados insuficientes')?'atencao':'normal')
-}
-
-async function consultarGeminiAureus(pergunta){
-  const totais=calcularTotais('todos');
-  sincronizarDividaAutomatica();
-  const dividas=dadosUsuario.dividas.map(item=>({nome:item.nome,restante:Math.max(0,converterDecimal(item.valor)-converterDecimal(item.valorPago)),status:converterDecimal(item.valor)-converterDecimal(item.valorPago)<=0?'Quitada':'Em aberto'}));
-  const resumo={
-    nomeUsuario:usuarioAtual?.nome||'',
-    saldoEconomia:totais.economia,
-    receitasRecebidas:totais.receitas,
-    despesasPagas:totais.despesas,
-    despesasPendentes:totais.pendentes,
-    dividas,
-    metas:dadosUsuario.metas.map(meta=>({nome:meta.nome,valorDesejado:converterDecimal(meta.valor),valorAtual:converterDecimal(meta.valorAtual),prazo:meta.prazo}))
-  };
-
-  try{
-    const enderecoApi=String(window.AUREUS_API_URL||'/api/assistente').replace(/\/$/, '');
-    const controlador=new AbortController();
-    const temporizador=setTimeout(()=>controlador.abort(),45000);
-    const resposta=await fetch(enderecoApi,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pergunta,resumo:JSON.stringify(resumo),historico:historicoFinanceiroAssistente.slice(-6)}),signal:controlador.signal});
-    clearTimeout(temporizador);
-    const dados=await resposta.json().catch(()=>({}));
-    if(!resposta.ok)throw new Error(dados.erro||'Falha ao consultar o Gemini');
-    return formatarRespostaGemini(dados.resposta||'Não consegui gerar uma resposta agora.');
-  }catch(erro){
-    console.error('Falha no Assistente Gemini:',erro);
-    return '<strong>Não consegui consultar a IA agora.</strong><br>Verifique se o servidor Aureus foi iniciado e se a chave Gemini está configurada. Enquanto isso, posso continuar com cálculos locais de compras, metas, dívidas e investimentos.';
-  }
-}
-
-function formatarRespostaGemini(texto){
-  const seguro=escapeHtml(String(texto||''));
-  return seguro.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\n/g,'<br>');
 }
 
 function textoRecomendacaoInvestimento(){
@@ -818,7 +809,7 @@ function instalarAplicativoAureus(){
   if(aplicativoJaInstalado()){ocultarBotaoInstalacao();return}
   if(eventoInstalacaoApp){
     eventoInstalacaoApp.prompt();
-    eventoInstalacaoApp.userChoice.then(()=>{eventoInstalacaoApp=null;ocultarBotaoInstalacao()}).catch(()=>{eventoInstalacaoApp=null});
+    eventoInstalacaoApp.userChoice.then(resultado=>{eventoInstalacaoApp=null;if(resultado?.outcome==='accepted')ocultarBotaoInstalacao()}).catch(()=>{eventoInstalacaoApp=null});
     return;
   }
   mostrarInstrucoesInstalacao();

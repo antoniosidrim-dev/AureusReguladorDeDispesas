@@ -1,11 +1,11 @@
-const NOME_CACHE = 'aureus-app-v5';
+const NOME_CACHE = 'aureus-app-v7';
 const ARQUIVOS_APP = [
   './',
   './index.html',
   './Style.css',
   './calculadora.css',
+  './aureus-intelligence.js',
   './js.js',
-  './configuracao-api.js',
   './manifest.webmanifest',
   './icons/aureus.svg'
 ];
@@ -29,11 +29,6 @@ self.addEventListener('fetch', evento => {
   const url = new URL(requisicao.url);
 
   if (requisicao.method !== 'GET') return;
-  if (url.pathname.startsWith('/api/')) {
-    evento.respondWith(fetch(requisicao).catch(() => new Response(JSON.stringify({erro:'Você está offline.'}), {status:503,headers:{'Content-Type':'application/json'}})));
-    return;
-  }
-
   evento.respondWith(
     fetch(requisicao)
       .then(resposta => {

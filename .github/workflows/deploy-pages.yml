@@ -30,8 +30,8 @@ jobs:
           cp index.html site/
           cp Style.css site/
           cp calculadora.css site/
+          cp aureus-intelligence.js site/
           cp js.js site/
-          cp configuracao-api.js site/
           cp manifest.webmanifest site/
           cp service-worker.js site/
           cp dindin.png site/
