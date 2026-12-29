@@ -609,10 +609,12 @@ function atualizarAssistente(){
 
 function enviarPerguntaAssistente(evento){evento.preventDefault();const entrada=document.getElementById('entrada-assistente');const pergunta=entrada.value.trim();if(!pergunta)return;entrada.value='';executarRespostaAssistente(pergunta)}
 
-function executarRespostaAssistente(pergunta){
-  const historico=document.getElementById('historico-conversa');if(!historico){responderAssistente(pergunta);return}
+async function executarRespostaAssistente(pergunta){
+  const historico=document.getElementById('historico-conversa');
+  if(!historico){await responderAssistente(pergunta);return}
   historico.insertAdjacentHTML('beforeend','<div class="digitacao-assistente"><span></span><span></span><span></span></div>');historico.scrollTop=historico.scrollHeight;
-  setTimeout(()=>{const digitacao=historico.querySelector('.digitacao-assistente:last-of-type');if(digitacao)digitacao.remove();responderAssistente(pergunta)},360);
+  await new Promise(resolve=>setTimeout(resolve,360));
+  try{await responderAssistente(pergunta)}finally{const digitacao=historico.querySelector('.digitacao-assistente:last-of-type');if(digitacao)digitacao.remove()}
 }
 
 function adicionarMensagemAssistente(pergunta,resposta,tipo='normal'){const historico=document.getElementById('historico-conversa');if(!historico)return;historico.insertAdjacentHTML('beforeend',`<div class="mensagem-usuario"><p>${escapeHtml(pergunta)}</p></div><div class="mensagem-assistente ${tipo}"><p>${resposta}</p></div>`);historico.scrollTop=historico.scrollHeight}
@@ -766,7 +768,10 @@ async function consultarGeminiAureus(pergunta){
 
   try{
     const enderecoApi=String(window.AUREUS_API_URL||'/api/assistente').replace(/\/$/, '');
-    const resposta=await fetch(enderecoApi,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pergunta,resumo:JSON.stringify(resumo),historico:historicoFinanceiroAssistente.slice(-6)})});
+    const controlador=new AbortController();
+    const temporizador=setTimeout(()=>controlador.abort(),45000);
+    const resposta=await fetch(enderecoApi,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pergunta,resumo:JSON.stringify(resumo),historico:historicoFinanceiroAssistente.slice(-6)}),signal:controlador.signal});
+    clearTimeout(temporizador);
     const dados=await resposta.json().catch(()=>({}));
     if(!resposta.ok)throw new Error(dados.erro||'Falha ao consultar o Gemini');
     return formatarRespostaGemini(dados.resposta||'Não consegui gerar uma resposta agora.');
@@ -807,28 +812,7 @@ window.addEventListener('beforeinstallprompt',evento=>{
   if(botao)botao.hidden=false;
 });
 
-async function instalarAplicativoAureus(){
-  if(eventoInstalacaoApp){eventoInstalacaoApp.prompt();
-  await eventoInstalacaoApp.userChoice;
-  eventoInstalacaoApp=null;
-  ocultarBotaoInstalacao();return}
-  mostrarInstrucoesInstalacao();
-}
-
 function ocultarBotaoInstalacao(){const botoes=[document.getElementById('botao-instalar-app'),document.getElementById('botao-instalar-apresentacao')];botoes.forEach(botao=>{if(botao)botao.hidden=true})}
-
-function mostrarInstrucoesInstalacao(){
-  const navegadorSafari=/iPad|iPhone|iPod/.test(navigator.userAgent)&&!/CriOS|Chrome/.test(navigator.userAgent);
-  const cortina=document.getElementById('cortina-instalacao');
-  const titulo=document.getElementById('titulo-instalacao');
-  const conteudo=document.getElementById('conteudo-instalacao');
-  if(!cortina||!conteudo)return;
-  titulo.textContent=navegadorSafari?'Instalar no iPhone ou iPad':'Instalar Aureus';
-  conteudo.innerHTML=navegadorSafari
-    ?'<div class="passos-instalacao"><p>1. Toque no botão <strong>Compartilhar</strong> no Safari.</p><p>2. Role a lista e toque em <strong>Adicionar à Tela de Início</strong>.</p><p>3. Confirme tocando em <strong>Adicionar</strong>.</p></div>'
-    :'<div class="passos-instalacao"><p>Abra o menu do navegador nos <strong>três pontos</strong> no canto superior.</p><p>Depois toque em <strong>Instalar aplicativo</strong> ou <strong>Adicionar ao computador</strong>.</p><p>Se a opção não aparecer, atualize o navegador e abra novamente o endereço publicado.</p></div>';
-  cortina.classList.add('ativo');
-}
 
 function instalarAplicativoAureus(){
   if(aplicativoJaInstalado()){ocultarBotaoInstalacao();return}

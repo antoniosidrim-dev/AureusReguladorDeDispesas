@@ -5,6 +5,7 @@ services:
     plan: free
     buildCommand: "pip install --upgrade pip"
     startCommand: "python servidor_aureus.py"
+    healthCheckPath: /health
     envVars:
       - key: GEMINI_API_KEY
         sync: false

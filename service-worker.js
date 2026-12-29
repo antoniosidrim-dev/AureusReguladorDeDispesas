@@ -1,10 +1,11 @@
-const NOME_CACHE = 'aureus-app-v4';
+const NOME_CACHE = 'aureus-app-v5';
 const ARQUIVOS_APP = [
   './',
   './index.html',
   './Style.css',
   './calculadora.css',
   './js.js',
+  './configuracao-api.js',
   './manifest.webmanifest',
   './icons/aureus.svg'
 ];

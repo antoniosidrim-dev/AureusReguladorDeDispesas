@@ -43,6 +43,13 @@ def limite_de_requisicoes(ip):
 class ServidorAureus(BaseHTTPRequestHandler):
     def do_GET(self):
         caminho = self.path.split('?', 1)[0]
+        if caminho == '/health':
+            self.enviar_json(200, {
+                'status': 'ok',
+                'geminiConfigurado': bool(os.getenv('GEMINI_API_KEY', '').strip()),
+                'modelo': os.getenv('GEMINI_MODEL', 'gemini-2.5-flash').strip()
+            })
+            return
         partes_sensiveis = ('.git', '.env', '__pycache__', 'servidor_aureus.py')
         if any(parte in caminho.lower() for parte in partes_sensiveis):
             self.enviar_erro_json(403, 'Acesso não permitido')
@@ -85,8 +92,12 @@ class ServidorAureus(BaseHTTPRequestHandler):
         self.wfile.write(dados)
 
     def do_OPTIONS(self):
+        origem = self.headers.get('Origin')
+        if not origem_da_requisicao(origem):
+            self.enviar_erro_json(403, 'Origem nao autorizada')
+            return
         self.send_response(204)
-        origem_permitida = origem_autorizada()
+        origem_permitida = origem or origem_autorizada()
         self.send_header('Access-Control-Allow-Origin', origem_permitida)
         self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
         self.send_header('Access-Control-Allow-Headers', 'Content-Type')
@@ -150,7 +161,7 @@ class ServidorAureus(BaseHTTPRequestHandler):
             )
 
             modelo = os.getenv('GEMINI_MODEL', 'gemini-2.5-flash').strip()
-            url = f'https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent?key={chave}'
+            url = f'https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent'
             payload = {
                 'system_instruction': {
                     'parts': [{'text': instrucao}]
@@ -168,7 +179,10 @@ class ServidorAureus(BaseHTTPRequestHandler):
             requisicao = Request(
                 url,
                 data=json.dumps(payload).encode('utf-8'),
-                headers={'Content-Type': 'application/json'},
+                headers={
+                    'Content-Type': 'application/json',
+                    'x-goog-api-key': chave
+                },
                 method='POST'
             )
 
