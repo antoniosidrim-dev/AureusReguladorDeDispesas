@@ -1,4 +1,4 @@
-const NOME_CACHE = 'aureus-app-v3';
+const NOME_CACHE = 'aureus-app-v4';
 const ARQUIVOS_APP = [
   './',
   './index.html',

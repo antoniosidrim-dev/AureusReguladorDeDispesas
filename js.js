@@ -831,6 +831,7 @@ function mostrarInstrucoesInstalacao(){
 }
 
 function instalarAplicativoAureus(){
+  if(aplicativoJaInstalado()){ocultarBotaoInstalacao();return}
   if(eventoInstalacaoApp){
     eventoInstalacaoApp.prompt();
     eventoInstalacaoApp.userChoice.then(()=>{eventoInstalacaoApp=null;ocultarBotaoInstalacao()}).catch(()=>{eventoInstalacaoApp=null});
@@ -858,10 +859,20 @@ function mostrarInstrucoesInstalacao(){
 
 window.addEventListener('appinstalled',()=>{eventoInstalacaoApp=null;ocultarBotaoInstalacao();mostrarToast('Aureus instalado com sucesso')});
 
+function aplicativoJaInstalado(){
+  return window.matchMedia?.('(display-mode: standalone)').matches||window.navigator.standalone===true||document.referrer.startsWith('android-app://');
+}
+
+function atualizarEstadoInstalacao(){
+  if(aplicativoJaInstalado())ocultarBotaoInstalacao();
+  else document.querySelectorAll('#botao-instalar-app,#botao-instalar-apresentacao').forEach(botao=>{botao.hidden=false});
+}
+
 window.addEventListener('DOMContentLoaded',()=>{
   iniciarApp();
   const botoesInstalar=[document.getElementById('botao-instalar-app'),document.getElementById('botao-instalar-apresentacao')];
   botoesInstalar.forEach(botao=>{if(botao){botao.hidden=false;botao.addEventListener('click',instalarAplicativoAureus)}});
+  atualizarEstadoInstalacao();
   const fecharInstalacao=document.getElementById('fechar-instalacao');
   if(fecharInstalacao)fecharInstalacao.addEventListener('click',()=>document.getElementById('cortina-instalacao').classList.remove('ativo'));
   const cortinaInstalacao=document.getElementById('cortina-instalacao');

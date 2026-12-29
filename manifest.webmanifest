@@ -1,6 +1,7 @@
 {
   "name": "Aureus - Meu Regulador de Despesas",
   "short_name": "Aureus",
+  "id": "./",
   "description": "Controle financeiro pessoal com despesas, receitas, dívidas, metas e relatórios.",
   "start_url": "./",
   "scope": "./",
@@ -10,10 +11,11 @@
   "theme_color": "#12372a",
   "lang": "pt-BR",
   "categories": ["finance", "productivity"],
+  "prefer_related_applications": false,
   "icons": [
     {
       "src": "./icons/aureus.svg",
-      "sizes": "any",
+      "sizes": "192x192 512x512 any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
     }
