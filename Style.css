@@ -4,7 +4,9 @@
   --vermelho:#c84d4d; --vermelho-suave:#f9eaea; --amarelo:#c58a2b; --amarelo-suave:#fbf3df;
   --azul:#4775a8; --roxo:#7666a8; --sombra:0 8px 24px rgba(18,55,42,.07);
 }
+.credito-aureus{position:absolute;left:0;bottom:-34px;margin:0;color:#91a99b;font-size:11px}.credito-painel{margin:0 8px 8px;color:#91a99b;font-size:9px;text-align:center;line-height:1.4}
 [hidden]{display:none!important}
+[hidden]{display:none!important}.acoes-apresentacao{display:flex;flex-wrap:wrap;gap:10px}.botao-instalar-apresentacao{height:48px;padding:0 16px;border:1px solid rgba(255,255,255,.35);border-radius:7px;background:rgba(255,255,255,.08);color:white;font-weight:700}.botao-instalar-apresentacao svg{width:18px;height:18px;vertical-align:middle;margin-right:7px}.botao-instalar-apresentacao:hover{background:white;color:var(--verde-escuro)}.modal-instalacao{width:min(460px,100%);max-height:90vh;overflow:auto;border-radius:9px;background:white;box-shadow:0 24px 70px rgba(10,28,20,.25);animation:entrada-modal .22s ease}.passos-instalacao{display:grid;gap:10px}.passos-instalacao p{margin:0;padding:12px;border:1px solid var(--cinza-claro);border-radius:7px;background:var(--fundo);line-height:1.5}.passos-instalacao strong{color:var(--verde)}
 *{box-sizing:border-box} html{scroll-behavior:smooth;overflow-x:hidden} body{margin:0;font-family:"DM Sans",sans-serif;color:var(--texto);background:var(--fundo);font-size:14px}
 button,input,select,textarea{font:inherit} button{cursor:pointer} .oculto{display:none!important}
 .tela-apresentacao{position:fixed;inset:0;z-index:20;display:none;align-items:center;padding:8vw;background:var(--verde-escuro);color:white;overflow:hidden}

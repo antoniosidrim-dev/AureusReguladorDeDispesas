@@ -1,6 +1,8 @@
 const chaveUsuarios = 'aureusUsuarios';
 const chaveSessao = 'aureusSessaoAtiva';
 const chaveDados = 'aureusDados';
+const chaveSessaoSegura = 'aureusSessaoExpiraEm';
+const chaveTentativasLogin = 'aureusTentativasLogin';
 
 const categoriasPadrao = ['Alimentação','Moradia','Transporte','Saúde','Educação','Lazer','Compras','Assinaturas','Contas básicas','Outros'];
 let usuarioAtual = null;
@@ -15,9 +17,9 @@ let graficoCategorias = null;
 const formatadorDinheiro = new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
 const formatadorData = new Intl.DateTimeFormat('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric'});
 
-function obterUsuarios(){return JSON.parse(localStorage.getItem(chaveUsuarios)||'{}')}
+function obterUsuarios(){try{const usuarios=JSON.parse(localStorage.getItem(chaveUsuarios)||'{}');return usuarios&&typeof usuarios==='object'&&!Array.isArray(usuarios)?usuarios:{}}catch(erro){console.error('Usuários locais inválidos:',erro);return{}}}
 function salvarUsuarios(usuarios){localStorage.setItem(chaveUsuarios,JSON.stringify(usuarios))}
-function obterDados(){return JSON.parse(localStorage.getItem(chaveDados)||'{}')}
+function obterDados(){try{const dados=JSON.parse(localStorage.getItem(chaveDados)||'{}');return dados&&typeof dados==='object'&&!Array.isArray(dados)?dados:{}}catch(erro){console.error('Dados locais inválidos:',erro);return{}}}
 function salvarDados(){const todos=obterDados();todos[usuarioAtual.id]=dadosUsuario;localStorage.setItem(chaveDados,JSON.stringify(todos))}
 function novoIdentificador(){return `${Date.now()}-${Math.random().toString(36).slice(2,9)}`}
 function agoraIso(){return new Date().toISOString()}
@@ -95,25 +97,49 @@ function iniciarApp(){
 
   atualizarDataCabecalho();
   const sessao=localStorage.getItem(chaveSessao);
-  if(sessao){usuarioAtual=JSON.parse(sessao);const todos=obterDados();dadosUsuario=todos[usuarioAtual.id]||dadosIniciais();mostrarAplicativo()}else{document.getElementById('tela-apresentacao').classList.add('ativa')}
+  const expira=Number(localStorage.getItem(chaveSessaoSegura)||'0');
+  if(sessao&&expira>Date.now()){
+    try{
+      usuarioAtual=JSON.parse(sessao);
+      if(!usuarioAtual?.id||!usuarioAtual?.email)throw new Error('Sessão inválida');
+      const todos=obterDados();
+      dadosUsuario=todos[usuarioAtual.id]||dadosIniciais();
+      mostrarAplicativo();
+      return;
+    }catch(erro){
+      localStorage.removeItem(chaveSessao);
+      localStorage.removeItem(chaveSessaoSegura);
+      usuarioAtual=null;
+    }
+  }else if(sessao||expira){
+    localStorage.removeItem(chaveSessao);
+    localStorage.removeItem(chaveSessaoSegura);
+  }
+  document.getElementById('tela-apresentacao').classList.add('ativa')
 }
 
 async function cadastrarUsuario(evento){
   evento.preventDefault();const formulario=new FormData(evento.currentTarget);const nome=formulario.get('nome').trim();const email=String(formulario.get('email')).trim().toLowerCase();const senha=formulario.get('senha');
-  const erro=document.getElementById('erro-cadastro');erro.textContent='';
+  const erro=document.getElementById('erro-cadastro');erro.textContent='';if(senha.length<10){erro.textContent='Use uma senha com pelo menos 10 caracteres.';return}
   const usuarios=obterUsuarios();if(usuarios[email]){erro.textContent='Este e-mail já possui uma conta.';return}
   const sal=novoIdentificador();const hash=await gerarHashSenha(senha,sal);usuarios[email]={id:novoIdentificador(),nome,email,hash,sal,criadoEm:agoraIso()};salvarUsuarios(usuarios);
-  usuarioAtual={id:usuarios[email].id,nome,email};dadosUsuario=dadosIniciais();salvarDados();localStorage.setItem(chaveSessao,JSON.stringify(usuarioAtual));mostrarToast('Conta criada com sucesso');mostrarAplicativo();
+  usuarioAtual={id:usuarios[email].id,nome,email};dadosUsuario=dadosIniciais();salvarDados();localStorage.setItem(chaveSessao,JSON.stringify(usuarioAtual));localStorage.setItem(chaveSessaoSegura,String(Date.now()+8*60*60*1000));mostrarToast('Conta criada com sucesso');mostrarAplicativo();
 }
+
+function verificarBloqueioLogin(email){try{const registro=JSON.parse(localStorage.getItem(chaveTentativasLogin)||'{}');const dados=registro[email];if(!dados)return null;if(dados.bloqueadoAte>Date.now())return Math.ceil((dados.bloqueadoAte-Date.now())/60000);return null}catch(erro){return null}}
+
+function registrarTentativaLogin(email,senhaCorreta){try{const registro=JSON.parse(localStorage.getItem(chaveTentativasLogin)||'{}');const dados=registro[email]||{tentativas:0,bloqueadoAte:0};if(senhaCorreta){delete registro[email]}else{dados.tentativas=(dados.tentativas||0)+1;if(dados.tentativas>=5){dados.bloqueadoAte=Date.now()+15*60000;dados.tentativas=0}registro[email]=dados}localStorage.setItem(chaveTentativasLogin,JSON.stringify(registro))}catch(erro){console.error('Falha ao registrar tentativa:',erro)}}
 
 async function entrarUsuario(evento){
   evento.preventDefault();const formulario=new FormData(evento.currentTarget);const email=String(formulario.get('email')).trim().toLowerCase();const senha=formulario.get('senha');const erro=document.getElementById('erro-entrada');erro.textContent='';
-  const usuarios=obterUsuarios();const usuario=usuarios[email];if(!usuario){erro.textContent='E-mail ou senha incorretos.';return}
-  const hash=await gerarHashSenha(senha,usuario.sal);if(hash!==usuario.hash){erro.textContent='E-mail ou senha incorretos.';return}
-  usuarioAtual={id:usuario.id,nome:usuario.nome,email};const todos=obterDados();dadosUsuario=todos[usuario.id]||dadosIniciais();localStorage.setItem(chaveSessao,JSON.stringify(usuarioAtual));mostrarToast('Login realizado');mostrarAplicativo();
+  const minutosBloqueado=verificarBloqueioLogin(email);if(minutosBloqueado){erro.textContent=`Muitas tentativas. Aguarde ${minutosBloqueado} minuto(s).`;return}
+  const usuarios=obterUsuarios();const usuario=usuarios[email];if(!usuario){registrarTentativaLogin(email,false);erro.textContent='E-mail ou senha incorretos.';return}
+  const hash=await gerarHashSenha(senha,usuario.sal);if(hash!==usuario.hash){registrarTentativaLogin(email,false);erro.textContent='E-mail ou senha incorretos.';return}
+  registrarTentativaLogin(email,true);
+  usuarioAtual={id:usuario.id,nome:usuario.nome,email};const todos=obterDados();dadosUsuario=todos[usuario.id]||dadosIniciais();localStorage.setItem(chaveSessao,JSON.stringify(usuarioAtual));localStorage.setItem(chaveSessaoSegura,String(Date.now()+8*60*60*1000));localStorage.removeItem(chaveTentativasLogin);mostrarToast('Login realizado');mostrarAplicativo();
 }
 
-function sairUsuario(){localStorage.removeItem(chaveSessao);usuarioAtual=null;dadosUsuario=null;document.body.classList.remove('modo-escuro');mostrarTelaAutenticacao()}
+function sairUsuario(){localStorage.removeItem(chaveSessao);localStorage.removeItem(chaveSessaoSegura);usuarioAtual=null;dadosUsuario=null;document.body.classList.remove('modo-escuro');mostrarTelaAutenticacao()}
 
 function atualizarDataCabecalho(){const hoje=new Date();document.getElementById('saudacao-data').textContent=hoje.toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long'})}
 function abrirTela(nome){
@@ -162,10 +188,11 @@ function abrirModal(titulo,subtitulo,conteudo){document.getElementById('titulo-m
 function fecharModal(){document.getElementById('cortina-modal').classList.remove('ativo')}
 
 function abrirFormulario(tipo,registro=null){
+  if(registro){registro={...registro,descricao:escapeHtml(registro.descricao||''),nome:escapeHtml(registro.nome||''),credor:escapeHtml(registro.credor||''),origem:escapeHtml(registro.origem||''),observacoes:escapeHtml(registro.observacoes||'')}}
   const hoje=formatoDataLocal(new Date());let titulo='Adicionar registro',subtitulo='',conteudo='';
   if(tipo==='nova-despesa'||tipo==='editar-despesa'){const item=registro||{};titulo=tipo==='editar-despesa'?'Editar despesa':'Nova despesa';subtitulo='Controle de saída';const categorias=[...new Set([...categoriasPadrao,...dadosUsuario.categorias.map(c=>c.nome)])];conteudo=`<form id="formulario-despesa"><div class="grade-formulario"><label class="campo-formulario largo">Descrição<input name="descricao" required value="${item.descricao||''}"></label><label class="campo-formulario">Valor (R$)<input name="valor" type="number" min="0.01" step="0.01" required value="${item.valor||''}"></label><label class="campo-formulario">Categoria<select name="categoria">${categorias.map(c=>`<option ${item.categoria===c?'selected':''}>${c}</option>`).join('')}</select></label><label class="campo-formulario">Data de vencimento<input name="data" type="date" required value="${item.data||hoje}"></label><label class="campo-formulario">Data de pagamento<input name="dataPagamento" type="date" value="${item.dataPagamento||''}"></label><label class="campo-formulario">Forma de pagamento<select name="forma"><option ${item.forma==='Dinheiro'?'selected':''}>Dinheiro</option><option ${item.forma==='Cartão'?'selected':''}>Cartão</option><option ${item.forma==='PIX'?'selected':''}>PIX</option><option ${item.forma==='Débito automático'?'selected':''}>Débito automático</option><option ${item.forma==='Transferência'?'selected':''}>Transferência</option></select></label><label class="campo-formulario">Status<select name="status"><option value="pendente" ${item.status==='pendente'?'selected':''}>Pendente</option><option value="pago" ${item.status==='pago'?'selected':''}>Pago</option></select></label><label class="campo-formulario largo">Observações<textarea name="observacoes">${item.observacoes||''}</textarea></label></div><div class="rodape-modal"><button type="button" class="botao-secundario fechar-modal-acao">Cancelar</button><button type="submit" class="botao-principal">Salvar despesa</button></div></form>`}
-  if(tipo==='nova-receita'||tipo==='editar-receita'){const item=registro||{};titulo=tipo==='editar-receita'?'Editar receita':'Nova receita';subtitulo='Controle de entrada';conteudo=`<form id="formulario-receita"><div class="grade-formulario"><label class="campo-formulario largo">Descrição<input name="descricao" required value="${item.descricao||''}"></label><label class="campo-formulario">Valor (R$)<input name="valor" type="number" min="0.01" step="0.01" required value="${item.valor||''}"></label><label class="campo-formulario">Categoria<select name="categoria"><option ${item.categoria==='Salário'?'selected':''}>Salário</option><option ${item.categoria==='Freelance'?'selected':''}>Freelance</option><option ${item.categoria==='Investimentos'?'selected':''}>Investimentos</option><option ${item.categoria==='Venda'?'selected':''}>Venda</option><option ${item.categoria==='Outros'?'selected':''}>Outros</option></select></label><label class="campo-formulario">Data de recebimento<input name="data" type="date" required value="${item.data||hoje}"></label><label class="campo-formulario">Origem<input name="origem" value="${item.origem||''}" placeholder="Empresa, cliente..."></label><label class="campo-formulario">Status<select name="status"><option value="recebido" ${item.status==='recebido'?'selected':''}>Recebida</option><option value="previsto" ${item.status==='previsto'?'selected':''}>Prevista</option></select></label><label class="campo-formulario largo">Observações<textarea name="observacoes">${item.observacoes||''}</textarea></label></div><div class="rodape-modal"><button type="button" class="botao-secundario fechar-modal-acao">Cancelar</button><button type="submit" class="botao-principal">Salvar receita</button></div></form>`}
-  if(tipo==='nova-divida'||tipo==='editar-divida'){const item=registro||{};titulo=tipo==='editar-divida'?'Editar dívida':'Nova dívida';subtitulo='Compromisso financeiro';conteudo=`<form id="formulario-divida"><div class="grade-formulario"><label class="campo-formulario largo">Nome da dívida<input name="nome" required value="${item.nome||''}"></label><label class="campo-formulario">Credor<input name="credor" required value="${item.credor||''}"></label><label class="campo-formulario">Valor total (R$)<input name="valor" type="number" min="0.01" step="0.01" required value="${item.valor||''}"></label><label class="campo-formulario">Valor já pago (R$)<input name="valorPago" type="number" min="0" step="0.01" value="${item.valorPago||0}"></label><label class="campo-formulario">Vencimento<input name="data" type="date" required value="${item.data||hoje}"></label><label class="campo-formulario">Quantidade de parcelas<input name="parcelas" type="number" min="1" value="${item.parcelas||1}"></label></div><div class="rodape-modal"><button type="button" class="botao-secundario fechar-modal-acao">Cancelar</button><button type="submit" class="botao-principal">Salvar dívida</button></div></form>`}
+  if(tipo==='nova-receita'||tipo==='editar-receita'){const item=registro||{};titulo=tipo==='editar-receita'?'Editar receita':'Nova receita';subtitulo='Controle de entrada';conteudo=`<form id="formulario-receita"><div class="grade-formulario"><label class="campo-formulario largo">Descrição<input name="descricao" required value="${item.descricao||''}"></label><label class="campo-formulario">Valor (R$)<input name="valor" type="number" min="0.01" step="0.01" required value="${item.valor||''}"></label><label class="campo-formulario">Categoria<select name="categoria"><option ${item.categoria==='Salário'?'selected':''}>Salário</option><option ${item.categoria==='Freelance'?'selected':''}>Freelance</option><option ${item.categoria==='Investimentos'?'selected':''}>Investimentos</option><option ${item.categoria==='Venda'?'selected':''}>Venda</option><option ${item.categoria==='Outros'?'selected':''}>Outros</option></select></label><label class="campo-formulario">Data de recebimento<input name="data" type="date" required value="${item.data||hoje}"></label><label class="campo-formulario">Origem<input name="origem" value="${escapeHtml(item.origem||'')}" placeholder="Empresa, cliente..."></label><label class="campo-formulario">Status<select name="status"><option value="recebido" ${item.status==='recebido'?'selected':''}>Recebida</option><option value="previsto" ${item.status==='previsto'?'selected':''}>Prevista</option></select></label><label class="campo-formulario largo">Observações<textarea name="observacoes">${item.observacoes||''}</textarea></label></div><div class="rodape-modal"><button type="button" class="botao-secundario fechar-modal-acao">Cancelar</button><button type="submit" class="botao-principal">Salvar receita</button></div></form>`}
+  if(tipo==='nova-divida'||tipo==='editar-divida'){const item=registro||{};titulo=tipo==='editar-divida'?'Editar dívida':'Nova dívida';subtitulo='Compromisso financeiro';conteudo=`<form id="formulario-divida"><div class="grade-formulario"><label class="campo-formulario largo">Nome da dívida<input name="nome" required value="${item.nome||''}"></label><label class="campo-formulario">Credor<input name="credor" required value="${escapeHtml(item.credor||'')}"></label><label class="campo-formulario">Valor total (R$)<input name="valor" type="number" min="0.01" step="0.01" required value="${item.valor||''}"></label><label class="campo-formulario">Valor já pago (R$)<input name="valorPago" type="number" min="0" step="0.01" value="${item.valorPago||0}"></label><label class="campo-formulario">Vencimento<input name="data" type="date" required value="${item.data||hoje}"></label><label class="campo-formulario">Quantidade de parcelas<input name="parcelas" type="number" min="1" value="${item.parcelas||1}"></label></div><div class="rodape-modal"><button type="button" class="botao-secundario fechar-modal-acao">Cancelar</button><button type="submit" class="botao-principal">Salvar dívida</button></div></form>`}
   if(tipo==='nova-meta'||tipo==='editar-meta'){const item=registro||{};titulo=tipo==='editar-meta'?'Editar meta':'Nova meta';subtitulo='Planejamento financeiro';conteudo=`<form id="formulario-meta"><div class="grade-formulario"><label class="campo-formulario largo">Nome da meta<input name="nome" required value="${item.nome||''}"></label><label class="campo-formulario">Valor desejado (R$)<input name="valor" type="number" min="0.01" step="0.01" required value="${item.valor||''}"></label><label class="campo-formulario">Valor atual (R$)<input name="valorAtual" type="number" min="0" step="0.01" value="${item.valorAtual||0}"></label><label class="campo-formulario largo">Prazo<input name="prazo" type="date" required value="${item.prazo||hoje}"></label></div><div class="rodape-modal"><button type="button" class="botao-secundario fechar-modal-acao">Cancelar</button><button type="submit" class="botao-principal">Salvar meta</button></div></form>`}
   abrirModal(titulo,subtitulo,conteudo);
   document.querySelectorAll('.fechar-modal-acao').forEach(botao=>botao.addEventListener('click',fecharModal));
@@ -215,7 +242,7 @@ function renderizarRelatorios(){if(typeof Chart==='undefined')return;const mensa
 
 function renderizarLivroCaixa(){const busca=document.getElementById('busca-caixa')?.value.toLowerCase()||'';const tipo=document.getElementById('filtro-tipo-caixa')?.value||'';let movimentos=[...dadosUsuario.movimentos];movimentos=movimentos.filter(item=>(!busca||item.descricao.toLowerCase().includes(busca)||item.categoria?.toLowerCase().includes(busca))&&(!tipo||item.tipo===tipo)).sort((a,b)=>(b.data||'').localeCompare(a.data||''));let saldo=0,entradas=0,saidas=0;const movimentosOrdenados=[...movimentos].sort((a,b)=>(a.data||'').localeCompare(b.data||''));const linhas=movimentosOrdenados.map(item=>{if(item.tipo==='entrada')entradas+=converterDecimal(item.valor);else if(item.tipo==='saida')saidas+=converterDecimal(item.valor);saldo=entradas-saidas;return {...item,saldo}}).reverse();document.getElementById('caixa-abertura').textContent=formatarDinheiro(0);document.getElementById('caixa-entradas').textContent=formatarDinheiro(entradas);document.getElementById('caixa-saidas').textContent=formatarDinheiro(saidas);document.getElementById('caixa-fechamento').textContent=formatarDinheiro(saldo);const alvo=document.getElementById('lista-livro-caixa');if(!linhas.length){alvo.innerHTML=estadoVazio('book-open-text','Nenhuma movimentação registrada','Entradas e saídas efetivas aparecerão neste livro.');return}alvo.innerHTML=`<div class="cabecalho-tabela"><span>Movimentação</span><span>Tipo</span><span>Data</span><span>Entrada</span><span>Saída</span><span>Saldo</span></div>`+linhas.map(item=>`<div class="linha-tabela"><div><strong>${escapeHtml(item.descricao)}</strong><small>${escapeHtml(item.categoria||item.origem||'Ajuste')} · ${escapeHtml(item.status||'confirmado')}</small></div><span>${item.tipo==='entrada'?'Entrada':item.tipo==='saida'?'Saída':'Ajuste'}</span><span>${formatarData(item.data)}</span><strong class="valor-tabela entrada">${item.tipo==='entrada'?formatarDinheiro(item.valor):'-'}</strong><strong class="valor-tabela saida">${item.tipo==='saida'?formatarDinheiro(item.valor):'-'}</strong><strong>${formatarDinheiro(item.saldo)}</strong></div>`).join('')}
 
-function salvarConfiguracoes(){const nome=document.getElementById('configuracao-nome').value.trim();if(nome.length<2){mostrarToast('Informe um nome válido','erro');return}usuarioAtual.nome=nome;const usuarios=obterUsuarios();if(usuarios[usuarioAtual.email])usuarios[usuarioAtual.email].nome=nome;salvarUsuarios(usuarios);dadosUsuario.configuracoes=dadosUsuario.configuracoes||{};dadosUsuario.configuracoes.alertaAntecedencia=Number(document.getElementById('configuracao-alertas').value);const campoApi=document.getElementById('configuracao-api')?.value.trim();if(campoApi){localStorage.setItem('aureusApiUrl',campoApi);window.AUREUS_API_URL=campoApi}else{localStorage.removeItem('aureusApiUrl');window.AUREUS_API_URL='/api/assistente'};salvarDados();localStorage.setItem(chaveSessao,JSON.stringify(usuarioAtual));atualizarInterfaceCompleta();mostrarToast('Configurações salvas')}
+function salvarConfiguracoes(){const nome=document.getElementById('configuracao-nome').value.trim();if(nome.length<2){mostrarToast('Informe um nome válido','erro');return}usuarioAtual.nome=nome;const usuarios=obterUsuarios();if(usuarios[usuarioAtual.email])usuarios[usuarioAtual.email].nome=nome;salvarUsuarios(usuarios);dadosUsuario.configuracoes=dadosUsuario.configuracoes||{};dadosUsuario.configuracoes.alertaAntecedencia=Number(document.getElementById('configuracao-alertas').value);const campoApi=document.getElementById('configuracao-api')?.value.trim();if(campoApi&&validarUrlApiAureus(campoApi)){localStorage.setItem('aureusApiUrl',validarUrlApiAureus(campoApi));window.AUREUS_API_URL=validarUrlApiAureus(campoApi)}else if(campoApi){mostrarToast('URL de API inválida','erro');return}else{localStorage.removeItem('aureusApiUrl');window.AUREUS_API_URL='/api/assistente'};salvarDados();localStorage.setItem(chaveSessao,JSON.stringify(usuarioAtual));atualizarInterfaceCompleta();mostrarToast('Configurações salvas')}
 function alternarTema(){dadosUsuario.configuracoes=dadosUsuario.configuracoes||{};dadosUsuario.configuracoes.tema=dadosUsuario.configuracoes.tema==='escuro'?'claro':'escuro';document.body.classList.toggle('modo-escuro',dadosUsuario.configuracoes.tema==='escuro');salvarDados()}
 
 function obterPeriodoExportacao(){
@@ -649,18 +676,36 @@ window.addEventListener('beforeinstallprompt',evento=>{
 });
 
 async function instalarAplicativoAureus(){
-  if(!eventoInstalacaoApp){mostrarToast('Use o menu do navegador para instalar o Aureus','erro');return}
-  eventoInstalacaoApp.prompt();
+  if(eventoInstalacaoApp){eventoInstalacaoApp.prompt();
   await eventoInstalacaoApp.userChoice;
   eventoInstalacaoApp=null;
-  const botao=document.getElementById('botao-instalar-app');
-  if(botao)botao.hidden=true;
+  ocultarBotaoInstalacao();return}
+  mostrarInstrucoesInstalacao();
+}
+
+function ocultarBotaoInstalacao(){const botoes=[document.getElementById('botao-instalar-app'),document.getElementById('botao-instalar-apresentacao')];botoes.forEach(botao=>{if(botao)botao.hidden=true})}
+
+function mostrarInstrucoesInstalacao(){
+  const navegadorSafari=/iPad|iPhone|iPod/.test(navigator.userAgent)&&!/CriOS|Chrome/.test(navigator.userAgent);
+  const cortina=document.getElementById('cortina-instalacao');
+  const titulo=document.getElementById('titulo-instalacao');
+  const conteudo=document.getElementById('conteudo-instalacao');
+  if(!cortina||!conteudo)return;
+  titulo.textContent=navegadorSafari?'Instalar no iPhone ou iPad':'Instalar Aureus';
+  conteudo.innerHTML=navegadorSafari
+    ?'<div class="passos-instalacao"><p>1. Toque no botão <strong>Compartilhar</strong> no Safari.</p><p>2. Role a lista e toque em <strong>Adicionar à Tela de Início</strong>.</p><p>3. Confirme tocando em <strong>Adicionar</strong>.</p></div>'
+    :'<div class="passos-instalacao"><p>Abra o menu do navegador nos <strong>três pontos</strong> no canto superior.</p><p>Depois toque em <strong>Instalar aplicativo</strong> ou <strong>Adicionar ao computador</strong>.</p><p>Se a opção não aparecer, atualize o navegador e abra novamente o endereço publicado.</p></div>';
+  cortina.classList.add('ativo');
 }
 
 window.addEventListener('DOMContentLoaded',()=>{
   iniciarApp();
-  const botaoInstalar=document.getElementById('botao-instalar-app');
-  if(botaoInstalar){botaoInstalar.hidden=true;botaoInstalar.addEventListener('click',instalarAplicativoAureus)}
+  const botoesInstalar=[document.getElementById('botao-instalar-app'),document.getElementById('botao-instalar-apresentacao')];
+  botoesInstalar.forEach(botao=>{if(botao){botao.hidden=false;botao.addEventListener('click',instalarAplicativoAureus)}});
+  const fecharInstalacao=document.getElementById('fechar-instalacao');
+  if(fecharInstalacao)fecharInstalacao.addEventListener('click',()=>document.getElementById('cortina-instalacao').classList.remove('ativo'));
+  const cortinaInstalacao=document.getElementById('cortina-instalacao');
+  if(cortinaInstalacao)cortinaInstalacao.addEventListener('click',evento=>{if(evento.target.id==='cortina-instalacao')cortinaInstalacao.classList.remove('ativo')});
   if('serviceWorker'in navigator){navigator.serviceWorker.register('./service-worker.js').catch(erro=>console.error('Falha ao registrar PWA:',erro))}
   if(window.lucide)lucide.createIcons();
 });
