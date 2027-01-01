@@ -73,10 +73,35 @@ async function gerarHashSenha(senha,sal){
   return Array.from(new Uint8Array(derivado)).map(byte=>byte.toString(16).padStart(2,'0')).join('');
 }
 
-function dadosIniciais(){return {despesas:[],receitas:[],dividas:[],pagamentos:[],metas:[],categorias:[],notificacoes:[],movimentos:[],auditoria:[],plano:[],eventos:[],configuracoes:{alertaAntecedencia:7,tema:'claro'}}}
+function dadosIniciais(){return {despesas:[],receitas:[],dividas:[],pagamentos:[],metas:[],categorias:[],recorrencias:[],notificacoes:[],movimentos:[],auditoria:[],plano:[],eventos:[],configuracoes:{alertaAntecedencia:7,tema:'claro'}}}
+
+function obterRecorrenciaDoRegistro(registro){return registro?.recorrenciaId?(dadosUsuario?.recorrencias||[]).find(item=>item.id===registro.recorrenciaId):null}
+function dataRecorrenciaMes(ano,mes,regra,dia){
+  if(regra==='dia-util'){
+    const alvo=Math.max(1,Math.min(31,Number(dia)||1));let data=new Date(ano,mes,1);let uteis=0;
+    while(data.getMonth()===mes){const semana=data.getDay();if(semana!==0&&semana!==6){uteis++;if(uteis===alvo)return new Date(data)}data.setDate(data.getDate()+1)}
+    return null;
+  }
+  const ultimoDia=new Date(ano,mes+1,0).getDate();return new Date(ano,mes,Math.min(Math.max(1,Number(dia)||1),ultimoDia));
+}
+function processarRecorrencias(){
+  if(!dadosUsuario||!usuarioAtual)return false;dadosUsuario.recorrencias=Array.isArray(dadosUsuario.recorrencias)?dadosUsuario.recorrencias:[];let criou=false;const hoje=new Date();hoje.setHours(23,59,59,999);
+  dadosUsuario.recorrencias.filter(item=>item.ativa!==false).forEach(recorrencia=>{
+    const inicio=analisarData(recorrencia.inicio);if(!inicio)return;inicio.setHours(0,0,0,0);const fim=recorrencia.fim?analisarData(recorrencia.fim):null;if(fim)fim.setHours(23,59,59,999);if(inicio>hoje)return;
+    const cursor=new Date(inicio.getFullYear(),inicio.getMonth(),1);let guardiao=0;
+    while(cursor<=hoje&&guardiao<240){const data=dataRecorrenciaMes(cursor.getFullYear(),cursor.getMonth(),recorrencia.regra,recorrencia.dia);if(data&&data>=inicio&&data<=hoje&&(!fim||data<=fim)){const chave=formatoDataLocal(data);if(recorrencia.tipo==='receita'){const existe=dadosUsuario.receitas.some(item=>item.recorrenciaId===recorrencia.id&&item.data===chave);if(!existe){const item={id:novoIdentificador(),recorrenciaId:recorrencia.id,descricao:recorrencia.descricao,valor:recorrencia.valor,categoria:recorrencia.categoria, data:chave,origem:recorrencia.origem||'',status:'recebido',observacoes:'Lançamento automático da recorrência.',atualizadoEm:agoraIso()};dadosUsuario.receitas.push(item);criarMovimento('entrada',item.descricao,item.valor,item.data,item.categoria,'recorrencia',item.id);criou=true}}else{const existe=dadosUsuario.despesas.some(item=>item.recorrenciaId===recorrencia.id&&(item.dataPagamento||item.data)===chave);if(!existe){const item={id:novoIdentificador(),recorrenciaId:recorrencia.id,descricao:recorrencia.descricao,valor:recorrencia.valor,categoria:recorrencia.categoria,data:chave,dataPagamento:chave,forma:recorrencia.forma||'Débito automático',status:'pago',observacoes:'Pagamento automático da recorrência.',atualizadoEm:agoraIso()};dadosUsuario.despesas.push(item);criarMovimento('saida',item.descricao,item.valor,chave,item.categoria,'recorrencia',item.id);criou=true}}}cursor.setMonth(cursor.getMonth()+1);guardiao++}
+  });
+  if(criou)salvarDados();return criou;
+}
+function salvarRecorrenciaFormulario(tipo,dados,registro){
+  dadosUsuario.recorrencias=Array.isArray(dadosUsuario.recorrencias)?dadosUsuario.recorrencias:[];const repetir=dados.get('repetir')==='on';
+  if(!repetir){if(registro?.recorrenciaId)dadosUsuario.recorrencias=dadosUsuario.recorrencias.filter(item=>item.id!==registro.recorrenciaId);return null}
+  const existente=obterRecorrenciaDoRegistro(registro);const recorrencia=existente||{id:novoIdentificador(),criadaEm:agoraIso()};Object.assign(recorrencia,{tipo:tipo.includes('receita')?'receita':'despesa',descricao:String(dados.get('descricao')||'').trim(),valor:converterDecimal(dados.get('valor')),categoria:String(dados.get('categoria')||''),origem:String(dados.get('origem')||'').trim(),forma:String(dados.get('forma')||'Débito automático'),regra:dados.get('regraRecorrencia')==='dia-util'?'dia-util':'dia-fixo',dia:Math.max(1,Math.min(31,Number(dados.get('diaRecorrencia'))||1)),inicio:String(dados.get('inicioRecorrencia')||dados.get('data')||formatoDataLocal(new Date())),fim:String(dados.get('fimRecorrencia')||''),ativa:true});if(!existente)dadosUsuario.recorrencias.push(recorrencia);return recorrencia.id;
+}
+function excluirRecorrencia(id){const recorrencia=(dadosUsuario.recorrencias||[]).find(item=>item.id===id);if(!recorrencia)return;if(!window.confirm(`Desativar a recorrência “${recorrencia.descricao}”? Os lançamentos já criados serão preservados.`))return;dadosUsuario.recorrencias=dadosUsuario.recorrencias.filter(item=>item.id!==id);salvarDados();renderizarDespesas();renderizarReceitas();mostrarToast('Recorrência desativada')}
 
 function mostrarTelaAutenticacao(){document.querySelectorAll('.tela-apresentacao,.tela-autenticacao,.aplicativo').forEach(el=>el.classList.remove('ativa'));document.getElementById('tela-autenticacao').classList.add('ativa')}
-function mostrarAplicativo(){document.querySelectorAll('.tela-apresentacao,.tela-autenticacao,.aplicativo').forEach(el=>el.classList.remove('ativa'));document.getElementById('aplicativo').classList.add('ativo');atualizarInterfaceCompleta()}
+function mostrarAplicativo(){document.querySelectorAll('.tela-apresentacao,.tela-autenticacao,.aplicativo').forEach(el=>el.classList.remove('ativa'));document.getElementById('aplicativo').classList.add('ativo');processarRecorrencias();atualizarInterfaceCompleta()}
 
 function iniciarApp(){
   personalizarInterface();
@@ -224,8 +249,8 @@ function atualizarInterfaceCompleta(){
 }
 
 function atualizarDashboard(){
-  const totais=calcularTotais(periodoAtual);const percentualEconomia=totais.receitas>0?totais.economia/totais.receitas*100:0;
-  document.getElementById('resumo-saldo').textContent=formatarDinheiro(totais.economia);document.getElementById('resumo-receitas').textContent=formatarDinheiro(totais.receitas);document.getElementById('resumo-despesas').textContent=formatarDinheiro(totais.despesas);document.getElementById('resumo-pendentes').textContent=formatarDinheiro(totais.pendentes);document.getElementById('resumo-dividas').textContent=formatarDinheiro(totais.dividas);document.getElementById('resumo-economia').textContent=formatarDinheiro(totais.economia);
+  const totais=calcularTotais(periodoAtual);const totaisAcumulados=calcularTotais('todos');const percentualEconomia=totais.receitas>0?totais.economia/totais.receitas*100:0;
+  document.getElementById('resumo-saldo').textContent=formatarDinheiro(totaisAcumulados.economia);document.getElementById('resumo-receitas').textContent=formatarDinheiro(totais.receitas);document.getElementById('resumo-despesas').textContent=formatarDinheiro(totais.despesas);document.getElementById('resumo-pendentes').textContent=formatarDinheiro(totais.pendentes);document.getElementById('resumo-dividas').textContent=formatarDinheiro(totais.dividas);document.getElementById('resumo-economia').textContent=formatarDinheiro(totais.economia);
   document.getElementById('resumo-economia-percentual').textContent=`${Math.max(0,percentualEconomia).toFixed(1)}% da renda`;document.getElementById('resumo-receitas-contagem').textContent=`${dadosUsuario.receitas.filter(i=>i.status==='recebido').length} lançamentos`;document.getElementById('resumo-despesas-contagem').textContent=`${dadosUsuario.despesas.filter(i=>i.status==='pago').length} lançamentos`;document.getElementById('resumo-pendentes-contagem').textContent=`${dadosUsuario.despesas.filter(i=>i.status==='pendente').length} pendências`;document.getElementById('resumo-dividas-contagem').textContent=`${dadosUsuario.dividas.filter(i=>converterDecimal(i.valor)-converterDecimal(i.valorPago)>0).length} dívidas`;
   renderizarGraficoPainel();renderizarAlertasPainel();renderizarLancamentosPainel();
 }
